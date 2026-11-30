@@ -1,4 +1,4 @@
-# HEXAGONE 0.22.0 — Wardogs Companion
+# HEXAGONE 0.22.1 — Wardogs Companion
 
 Téléchargement officiel : https://hexagone.lotus-order.fr/
 

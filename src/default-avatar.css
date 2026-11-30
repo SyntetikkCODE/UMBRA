@@ -1,0 +1,12 @@
+.default-avatar{display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;flex:none;border-radius:inherit;background:var(--avatar-background);color:var(--avatar-foreground);text-shadow:none;overflow:hidden}
+.default-avatar>svg{display:block;width:62%;height:62%;flex:none;color:inherit;stroke-width:1.8}
+.avatar-tone-0{--avatar-background:#36558f;--avatar-foreground:#dbe7ff}
+.avatar-tone-1{--avatar-background:#22697b;--avatar-foreground:#cef3fc}
+.avatar-tone-2{--avatar-background:#28685d;--avatar-foreground:#d4f6e9}
+.avatar-tone-3{--avatar-background:#4b6939;--avatar-foreground:#e3f4cd}
+.avatar-tone-4{--avatar-background:#726831;--avatar-foreground:#fff3c5}
+.avatar-tone-5{--avatar-background:#875332;--avatar-foreground:#ffe7d3}
+.avatar-tone-6{--avatar-background:#87434b;--avatar-foreground:#ffe0e5}
+.avatar-tone-7{--avatar-background:#7b456b;--avatar-foreground:#fce0f5}
+.avatar-tone-8{--avatar-background:#624c8d;--avatar-foreground:#eae0ff}
+.avatar-tone-9{--avatar-background:#4e6278;--avatar-foreground:#e0edfc}

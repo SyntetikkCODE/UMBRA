@@ -2,6 +2,11 @@
 // Early prototypes are grouped because their individual release logs were not retained.
 export const HISTORY_NOTE='Historique reconstitué à partir des archives et des versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; les versions suivantes sont détaillées séparément. Les notes décrivent les changements de chaque époque, pas uniquement le fonctionnement actuel.';
 export const RELEASE_NOTES=[
+ {version:'0.22.1',title:'Avatars par défaut en couleur',date:'2026-11-30',changes:[
+  'Les joueurs sans photo de profil ont désormais une icône sur fond coloré, issue d’une palette de dix couleurs.',
+  'La couleur est liée au compte : elle reste identique après un redémarrage ou un changement de pseudo, dans les vocaux, les membres, les profils, les messages et l’overlay.',
+  'Les photos de profil choisies restent affichées. En retirant une photo, le joueur retrouve sa couleur par défaut ; les anneaux de parole et les indications de sourdine sont conservés.'
+ ]},
  {version:'0.22.0',title:'Placement libre de l’overlay et liste des membres',date:'2026-11-26',changes:[
   'Dans Réglages → Voix & vidéo → Overlay vocal, Déplacer librement permet de glisser l’overlay puis de valider sa position. Annuler conserve le placement précédent. Les quatre coins restent disponibles.',
   'La position est conservée sur ce PC et ajustée aux limites de l’écran. Après le placement, l’overlay retrouve son fond transparent et laisse passer les clics.',

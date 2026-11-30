@@ -6,7 +6,7 @@ Projet communautaire indépendant. Aucune affiliation ou validation par l’édi
 
 ## État de cette copie
 
-Client 0.22.0 : placement libre de l’overlay et colonne des membres par grade, avec présence sur l’app. Réglages et ouverture mémorisés localement. API compatible 0.20.0.
+Client 0.22.1 : avatars par défaut colorés, avec une palette de dix couleurs attribuées par compte et conservées entre les lancements. API compatible 0.20.0.
 
 La version 0.18.0 marque le passage d’UMBRA à HEXAGONE : nouveau nom, logo de la structure, accents bleus et rouges. Les fonctions, comptes, sessions, réglages et données existants sont conservés. Les identifiants techniques de stockage, d’installation et de mise à jour sont maintenus pour assurer cette continuité.
 
@@ -59,7 +59,7 @@ Le test médias utilise une caméra et un micro générés, capture une fenêtre
 npm run dist:unsigned
 ```
 
-Résultat : `dist/HEXAGONE-Setup-0.22.0-win64.exe`. Les licences sont générées dans le projet, sans dépendre du dossier personnel d’un développeur. Le paquet contient les sources correspondantes LGPL du hook et les notices des dépendances.
+Résultat : `dist/HEXAGONE-Setup-0.22.1-win64.exe`. Les licences sont générées dans le projet, sans dépendre du dossier personnel d’un développeur. Le paquet contient les sources correspondantes LGPL du hook et les notices des dépendances.
 
 ## Signature et mises à jour
 

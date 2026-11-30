@@ -4,6 +4,12 @@ Historique reconstitué à partir des archives et des versions conservées. Les 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.22.1 — Avatars par défaut en couleur (2026-11-30)
+
+- Les joueurs sans photo de profil ont désormais une icône sur fond coloré, issue d’une palette de dix couleurs.
+- La couleur est liée au compte : elle reste identique après un redémarrage ou un changement de pseudo, dans les vocaux, les membres, les profils, les messages et l’overlay.
+- Les photos de profil choisies restent affichées. En retirant une photo, le joueur retrouve sa couleur par défaut ; les anneaux de parole et les indications de sourdine sont conservés.
+
 ## 0.22.0 — Placement libre de l’overlay et liste des membres (2026-11-26)
 
 - Dans Réglages → Voix & vidéo → Overlay vocal, Déplacer librement permet de glisser l’overlay puis de valider sa position. Annuler conserve le placement précédent. Les quatre coins restent disponibles.
