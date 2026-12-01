@@ -1,7 +1,7 @@
 {
   "name": "hexagone",
   "productName": "HEXAGONE",
-  "version": "0.22.1",
+  "version": "0.22.2",
   "description": "Communications et escouades pour les équipes Wardogs",
   "author": "HEXAGONE contributors",
   "private": true,
@@ -69,5 +69,6 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/SyntetikkCODE/UMBRA.git"
-  }
+  },
+  "patchnotesVersion": "0.22.1"
 }

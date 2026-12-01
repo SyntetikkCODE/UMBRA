@@ -55,7 +55,7 @@ const detailsKey=id=>serverAddress+'|'+state.currentUserId+'|'+id;
 let textRailCollapsed=localStorage.getItem('umbra-text-rail-collapsed')==='yes';
 const viewScrollKey=()=>[serverAddress,state.currentUserId,page,page==='operations'?roomMode==='text'?'text:'+channelsView.selected:'voice':page==='detail'?selected:page==='settings'?settingsTab:''].join('|');
 let cameraDevices=[],cameraPreview=null,lastMicLevelDb=null,cameraPreviewGeneration=0,cameraPreviewStarting=false;
-let appVersion='0.22.1', updateState={phase:'portable',startup:false};
+let appVersion='0.22.2', updateState={phase:'portable',startup:false};
 let settingsTab='voice';
 let receptionResult=null,receptionScope=null,receptionBusy=false;
 let overlayInfo={settings:{enabled:false,corner:'top-left',displayId:null},displays:[]},lastOverlayPayload='',micMonitorGraph=null;
