@@ -1,3 +1,4 @@
+import {VoicePing} from './voice-ping.mjs';
 import {playReceived} from './received-playback.mjs';
 import {Room,RoomEvent,LocalAudioTrack,LocalVideoTrack,Track,AudioPresets} from '../assets/livekit.mjs';
 import {rmsLevel,createVoiceGate,thresholdAmplitude,updateMicMeter} from './activity.mjs';
@@ -16,6 +17,7 @@ export class VoiceClient {
   this.bridge=bridge;this.changed=changed;this.enabled=false;this.connecting=false;this.rooms=new Map();this.stream=null;this.audioContext=null;this.frame=null;this.queue=Promise.resolve();this.txQueue=Promise.resolve();this.transmitting=null;this.speaking=false;this.error='';this.muted=false;this.deafened=false;
   this.networkDown=false;this.keys={primary:'F8',leaders:'F9',broadcast:'F10'};this.mode='vad';this.nativeHeld={};this.pointerHeld={};this.settings=audioSettings();this.hooksStarted=false;
   this.voiceDetected=false;this.graph=null;this.sounds=new VoiceSounds();this.lastDestination=null;this.presenceInitialized=false;this.presencePeers=new Set();this.onDeviceRecovery=async()=>{};
+  this.ping=new VoicePing(()=>this.enabled&&!this.networkDown?this.rooms.get('primary')?.room:null,()=>this.notify());
   this.participantVolumes=new ParticipantVolumes();this.repairTasks=new Map();
   this.streamAudioPreferences=new StreamAudioPreferences();this.streamDucking=false;
   this.screenQuality='720p';try{const saved=localStorage.getItem('umbra-screen-quality');if(saved)this.screenQuality=screenQuality(saved).id;}catch{}
@@ -43,7 +45,7 @@ export class VoiceClient {
  streamHasAudio(id){return !!this.primaryRoom?.remoteParticipants.get(id)?.getTrackPublication(Track.Source.ScreenShareAudio);}
  notify(){this.changed();}
  reportStatus(){this.bridge.voiceStatus?.({connected:this.enabled&&this.rooms.get('primary')?.room.state==='connected',muted:this.effectiveMuted,deafened:this.deafened});}
- async connect(settings){this.enabled=true;this.error='';try{await this.sync(settings);}catch(e){this.error=voiceError(e);await this.disconnect();throw e;}}
+ async connect(settings){this.enabled=true;this.ping.start();this.error='';try{await this.sync(settings);this.ping.sample();}catch(e){this.error=voiceError(e);await this.disconnect();throw e;}}
  sync(settings=this.settings){this.settings=audioSettings(settings);this.applyAudioSettings();const task=this.queue.catch(()=>{}).then(()=>this.reconcile());this.queue=task;return task;}
  async reconcile(attempt=0){
   if(!this.enabled)return;
@@ -73,7 +75,7 @@ export class VoiceClient {
     };tick();this.frame=setInterval(tick,25);
    }
    const desired=new Map(plan.channels.map(c=>[c.kind,c]));
-   for(const[k,entry]of this.rooms)if(desired.get(k)?.room!==entry.channel.room||entry.room.state==='disconnected'){entry.disposing=true;clearTimeout(entry.recoverTimer);if(k==='primary')await this.stopVisualMedia();await entry.track?.mute();await entry.room.disconnect();this.rooms.delete(k);}
+   for(const[k,entry]of this.rooms)if(desired.get(k)?.room!==entry.channel.room||entry.room.state==='disconnected'){entry.disposing=true;clearTimeout(entry.recoverTimer);if(k==='primary'){this.ping.set(null);await this.stopVisualMedia();}await entry.track?.mute();await entry.room.disconnect();this.rooms.delete(k);}
    for(const c of plan.channels){
     if(this.rooms.has(c.kind)){this.rooms.get(c.kind).channel=c;continue;}
     const room=new Room({adaptiveStream:false,dynacast:false,disconnectOnPageLeave:true,audioOutput:{deviceId:this.settings.output||''},publishDefaults:{audioPreset:AudioPresets.speech,dtx:true,red:true}});
@@ -211,5 +213,5 @@ export class VoiceClient {
   this.rooms.clear();this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.graph?.stream.getTracks().forEach(t=>t.stop());this.graph=null;this.voiceDetected=false;
   if(this.audioContext)await this.audioContext.close().catch(()=>{});this.audioContext=null;this.transmitting=null;this.speaking=false;this.streamDucking=false;
  }
-  async disconnect(){const joined=!!this.lastDestination;this.enabled=false;this.reportStatus();this.hooksStarted=false;this.nativeHeld={};this.pointerHeld={};this.lastDestination=null;this.presenceInitialized=false;this.presencePeers.clear();this.sounds.stop();if(joined)await this.sounds.play('leave');await this.clearMedia();await this.bridge.pttStop().catch(()=>{});this.bridge.voiceActivity(false,'primary');await this.bridge.voiceDisconnect().catch(()=>{});this.connecting=false;this.notify();}
+  async disconnect(){this.ping.stop();const joined=!!this.lastDestination;this.enabled=false;this.reportStatus();this.hooksStarted=false;this.nativeHeld={};this.pointerHeld={};this.lastDestination=null;this.presenceInitialized=false;this.presencePeers.clear();this.sounds.stop();if(joined)await this.sounds.play('leave');await this.clearMedia();await this.bridge.pttStop().catch(()=>{});this.bridge.voiceActivity(false,'primary');await this.bridge.voiceDisconnect().catch(()=>{});this.connecting=false;this.notify();}
 }

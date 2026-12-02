@@ -55,7 +55,7 @@ const detailsKey=id=>serverAddress+'|'+state.currentUserId+'|'+id;
 let textRailCollapsed=localStorage.getItem('umbra-text-rail-collapsed')==='yes';
 const viewScrollKey=()=>[serverAddress,state.currentUserId,page,page==='operations'?roomMode==='text'?'text:'+channelsView.selected:'voice':page==='detail'?selected:page==='settings'?settingsTab:''].join('|');
 let cameraDevices=[],cameraPreview=null,lastMicLevelDb=null,cameraPreviewGeneration=0,cameraPreviewStarting=false;
-let appVersion='0.22.2', updateState={phase:'portable',startup:false};
+let appVersion='0.23.0', updateState={phase:'portable',startup:false};
 let settingsTab='voice';
 let receptionResult=null,receptionScope=null,receptionBusy=false;
 let overlayInfo={settings:{enabled:false,corner:'top-left',displayId:null},displays:[]},lastOverlayPayload='',micMonitorGraph=null;
@@ -87,9 +87,9 @@ async function applyAction(action,message){
 }
 function nav(target){stopCameraPreview();if(target==='players'){if(!me().admin)return;settingsTab='members';target='settings';}if(micMode!=='activity')stopMic();page=target;query='';filter='all';render();if(target==='settings'&&settingsTab==='voice')refreshAudioDevices();}
 function titlebar(){return `<header class="titlebar"><span class="titlebar-label">HEXAGONE</span><div class="window-controls"><button data-action="minimize" aria-label="Réduire">${icon('min')}</button><button data-action="maximize" aria-label="Agrandir">${icon('max')}</button><button data-action="close" aria-label="Fermer l’application">${icon('close')}</button></div></header>`;}
-let deferredVideoRender=false,renderedViewKey=null;
+let deferredVideoRender=false,deferredPageRender=false,renderedViewKey=null;
 function render(){
-  if(!state)return;
+  if(!state)return;if(modal.open){deferredPageRender=true;return;}deferredPageRender=false;
   if(document.fullscreenElement?.matches('.video-tile')){deferredVideoRender=true;updateVoiceUI();return;}
   closeVideoMenu();
   if(page==='players'){page='settings';settingsTab=me().admin?'members':'voice';}if(settingsTab==='members'&&!me().admin)settingsTab='voice';
@@ -190,6 +190,7 @@ function settings(){
  return `<section class="page settings-page"><div class="page-heading"><div><h1>Réglages</h1></div></div><div class="settings-layout"><nav class="settings-nav" aria-label="Catégories des réglages">${tabs.map(([id,ic,label])=>`<button data-action="settingsTab" data-tab="${id}" class="${settingsTab===id?'active':''}" aria-current="${settingsTab===id?'page':'false'}">${icon(ic)}${label}</button>`).join('')}</nav><div class="settings-body">${settingsTab==='voice'?audioPanel()+voiceSettings()+overlayPanel()+videoSettings()+diagnosticsPanel():settingsTab==='shortcuts'?shortcutsPanel():settingsTab==='members'?players():settingsTab==='patchnotes'?releaseNotesHtml(appVersion):settingsTab==='account'?`<div class="panel"><div class="panel-heading">Mon compte</div><div class="panel-body"><div class="account-summary">${avatar(me())}<div><strong>${displayName(me())}</strong><p class="subtext">${shared?'Compte de la team':'Compte sur ce PC'}</p></div></div><div class="setting-actions">${button('Personnaliser mon profil','profile')}${button('Se déconnecter','logout','','ghost')}</div></div></div>`:experimentPanel()+networkPanel()+updatePanel()+`<div class="panel"><div class="panel-heading">Sauvegardes</div><div class="panel-body"><p class="settings-note">Exporter ou importer les escouades.</p><div class="setting-actions">${button(icon('download')+'Exporter','export')}${me().admin?button(icon('upload')+'Importer','import'):''}</div></div></div><button class="help-link" data-action="tutorial">${icon('info')}Revoir le guide rapide</button>`}</div></div></section>`;
 }
 const modal=$('#modal');
+modal.addEventListener('close',()=>queueMicrotask(()=>{if(!state||modal.open)return;if(deferredPageRender)render();else updateVoiceUI();}));
 const startupNotices=new StartupNotices({blocked:()=>!state||!!$('#tour')||modal.open,openOverlay:()=>{if(!state)return;settingsTab='voice';nav('settings');const panel=$('#overlay-settings');panel?.querySelector('input')?.focus({preventScroll:true});panel?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}});
 function showDialog(title,body,submitLabel,onSubmit){
  if(modal.open)modal.close();
@@ -372,7 +373,7 @@ document.addEventListener('click',async e=>{
   if(action==='join'){await dispatch({type:'join',squadId:id,slotId:target.dataset.slot},'Tu as rejoint l’escouade.');return;}
   if(action==='leave'){confirmDialog('Quitter l’escouade ?','Ta place sera libérée.','Quitter',()=>dispatch({type:'leave',squadId:id},'Tu as quitté l’escouade.'));return;}
   if(action==='delete'){confirmDialog('Dissoudre cette escouade ?',`L’escouade ${squad(id).name} sera supprimée et tous ses membres redeviendront disponibles.`,'Dissoudre',async()=>{await dispatch({type:'delete',squadId:id},'Escouade dissoute.');nav('operations');});return;}
-  if(action==='assign'){const free=state.players.filter(p=>!membership(state,p.id));if(!free.length)return toast('Tous les joueurs ont déjà une escouade.',true);showDialog('Affecter un joueur',`<label class="field"><span>Joueur disponible</span><select name="player">${free.map(p=>`<option value="${escape(p.id)}">${escape(p.name)}</option>`).join('')}</select><small>Affectation locale : aucune invitation réseau n’est envoyée.</small></label>`,'Affecter',data=>dispatch({type:'assign',squadId:id,slotId:target.dataset.slot,playerId:data.get('player')},'Joueur affecté.'));return;}
+  if(action==='assign'){const free=state.players.filter(p=>!membership(state,p.id));if(!free.length)return toast('Tous les joueurs ont déjà une escouade.',true);showDialog('Affecter un joueur',`<label class="field"><span>Joueur disponible</span><select name="player">${free.map(p=>`<option value="${escape(p.id)}">${escape(p.name)}</option>`).join('')}</select></label>`,'Affecter',data=>dispatch({type:'assign',squadId:id,slotId:target.dataset.slot,playerId:data.get('player')},'Joueur affecté.'));return;}
   if(action==='member'){manageMember(squad(id),target.dataset.player);return;}
   if(action==='messageReaction'){await channelsView.react(target.dataset.message,target.dataset.emoji);modal.close();return;}
   if(action==='messagePins'){await showPinnedMessages();return;}
@@ -447,10 +448,11 @@ function drawTour(){
  overlay.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();finish();}if(e.key==='Tab'){const buttons=[...overlay.querySelectorAll('button')];const first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
 }
 function updateVoiceUI(){
- if(!state)return;voiceMenu.reconcile();updateMembersPanel();
+ if(!state)return;
  const overlayState=overlayInfo.settings.enabled?voiceOverlayState(voice,state,remoteSpeaking,remoteVoiceStates,networkOnline,voiceUsers):{connected:false},overlay=JSON.stringify(overlayState);
  const ids=(overlayState.speakers||[]).map(p=>p.id).sort(),profileIds=ids.join('|');if(lastOverlayProfileState!==state.players||profileIds!==lastOverlayProfileIds){lastOverlayProfileState=state.players;lastOverlayProfileIds=profileIds;const profiles=JSON.stringify(ids.map(id=>({id,picture:player(id)?.picture||''})));if(profiles!==lastOverlayProfiles){lastOverlayProfiles=profiles;window.desktop.overlayProfiles(JSON.parse(profiles));}}
  if(overlay!==lastOverlayPayload){lastOverlayPayload=overlay;window.desktop.overlayActivity(overlayState);}
+ if(modal.open)return;voiceMenu.reconcile();updateMembersPanel();
  const self=state.currentUserId;
  for(const el of document.querySelectorAll('[data-rail-briefing]')){const html=railBriefingPeople(el.dataset.railBriefing);if(el.dataset.roster!==html){el.dataset.roster=html;animateReorder(el,()=>patchHTML(el,html));}}
  for(const el of document.querySelectorAll('[data-briefing-count]'))setText(el,primaryVoicePeople(voiceUsers,{operationId:el.dataset.briefingCount}).length);
@@ -631,7 +633,7 @@ async function shortcutForm(kind,binding){
  };
  modal.addEventListener('close',()=>voice.captureShortcut(false).catch(error=>toast(friendlyError(error),true)),{once:true});
 }
-function voiceSidebar(){return `<div class="voice-sidebar"><div class="voice-dock-heading"><span class="voice-connection-icon">${icon('radio')}</span><div class="voice-dock-info"><strong data-voice-status>Vocal déconnecté</strong><span data-voice-label></span></div>${button(icon('logout'),'voiceConnect','data-icon-only="1" aria-label="Rejoindre le vocal" title="Rejoindre le vocal"','voice-dock-connect')}</div><div class="voice-dock-transmission"><span data-voice-target>Microphone au repos</span></div><button class="own-share-strip" data-own-share data-action="watchMedia" data-player-id="${escape(state.currentUserId)}" data-source="screen_share" hidden>${icon('screen')}<span>Partage d’écran en cours</span></button><div class="voice-controls">${button(icon('mic'),'voiceMute','aria-label="Couper mon micro" aria-pressed="false" title="Couper mon micro"')}${button(icon('headset'),'voiceDeafen','aria-label="Couper le son" aria-pressed="false" title="Couper le son"')}${button(icon('camera'),'cameraToggle','aria-label="Activer la caméra" title="Activer la caméra" aria-pressed="false"')}${button(icon('screen'),'screenToggle','aria-label="Partager l’écran" title="Partager l’écran" aria-pressed="false"')}</div><p data-voice-error class="error-text"></p></div>`;}
+function voiceSidebar(){return `<div class="voice-sidebar"><div class="voice-dock-heading"><span class="voice-connection-icon">${icon('radio')}</span><div class="voice-dock-info"><strong data-voice-status>Vocal déconnecté</strong><span class="voice-ping" data-voice-ping title="Ping vocal aller-retour vers le serveur" hidden>— ms</span><span data-voice-label></span></div>${button(icon('logout'),'voiceConnect','data-icon-only="1" aria-label="Rejoindre le vocal" title="Rejoindre le vocal"','voice-dock-connect')}</div><div class="voice-dock-transmission"><span data-voice-target>Microphone au repos</span></div><button class="own-share-strip" data-own-share data-action="watchMedia" data-player-id="${escape(state.currentUserId)}" data-source="screen_share" hidden>${icon('screen')}<span>Partage d’écran en cours</span></button><div class="voice-controls">${button(icon('mic'),'voiceMute','aria-label="Couper mon micro" aria-pressed="false" title="Couper mon micro"')}${button(icon('headset'),'voiceDeafen','aria-label="Couper le son" aria-pressed="false" title="Couper le son"')}${button(icon('camera'),'cameraToggle','aria-label="Activer la caméra" title="Activer la caméra" aria-pressed="false"')}${button(icon('screen'),'screenToggle','aria-label="Partager l’écran" title="Partager l’écran" aria-pressed="false"')}</div><p data-voice-error class="error-text"></p></div>`;}
 function updateMediaIndicators(){
  const participants=new Map(voice.mediaParticipants().map(p=>[p.id,p]));
  for(const placeholder of document.querySelectorAll('[data-live-player]')){
@@ -648,6 +650,7 @@ function updateVoiceDock(){
  const connected=voice.enabled&&!voice.connecting&&voice.rooms.get('primary')?.room.state==='connected'&&!voice.networkDown;
  const top=$('[data-top-voice-status]');if(top)setText(top,shared?connected?'Vocal connecté':voice.connecting?'Connexion vocale…':'Serveur de la team':'Mode hors ligne');
  const dock=$('.voice-sidebar');if(dock){dock.classList.toggle('is-connected',connected);dock.classList.toggle('is-transmitting',connected&&voice.speaking);}
+ const ping=$('[data-voice-ping]');if(ping){const ms=connected?voice.ping.value:null;ping.hidden=!connected;setText(ping,ms===null?'— ms':ms+' ms');ping.classList.toggle('ping-high',ms!==null&&ms>=150);ping.title=ms===null?'Ping vocal en cours de mesure':'Ping vocal aller-retour vers le serveur : '+ms+' ms';}
  const status=$('[data-voice-status]');if(status)setText(status,voice.networkDown?'Connexion interrompue':voice.connecting?'Connexion…':connected?'Voix connectée':'Vocal déconnecté');
  const tx=$('[data-voice-target]');if(tx)setText(tx,voice.deafened?'Casque et micro coupés':voice.effectiveMuted?'Micro coupé':voice.speaking?'Tu parles → '+(voice.rooms.get(voice.transmitting)?.channel.label||voice.label):voice.mode==='ptt'?'Push-to-talk · '+voice.keyLabel('primary'):'Détection de voix');
  const connect=$('.voice-dock-connect');if(connect){const voiceIcon=voice.enabled?'logout':'headset';if(connect.dataset.voiceIcon!==voiceIcon){connect.dataset.voiceIcon=voiceIcon;connect.innerHTML=icon(voiceIcon);}connect.setAttribute('aria-label',voice.enabled?'Quitter le vocal':membership(state)?'Rejoindre mon vocal':'Rejoindre l’accueil');connect.title=connect.getAttribute('aria-label');}
@@ -671,7 +674,7 @@ async function onSharedEvent(event){
  if(event.type==='state'&&state){
   const stateChanged=JSON.stringify(state)!==JSON.stringify(event.state),priorSquad=membership(state)?.id;
   state=event.state;if(channelExperiment&&shared&&!priorSquad&&membership(state)){roomMode='text';channelsView.selectPending('squad:'+membership(state).id);}remoteVoiceStates=new Map((event.voiceStates||[]).map(v=>[v.userId,v]));voiceUsers=event.voiceUsers||[];onlineIds=event.onlineIds||[];voice.observePresence(voiceUsers,state.currentUserId);
-  if(!modal.open&&stateChanged)render();else updateVoiceUI();
+  if(stateChanged){if(modal.open)deferredPageRender=true;else render();}updateVoiceUI();
   if(channelExperiment&&shared&&stateChanged)channelsView.refresh(state);
   if(voice.enabled&&(stateChanged||voice.networkDown))voice.sync(state.settings).then(()=>{voice.networkDown=false;voice.applyTransmit();}).catch(e=>{voice.error=friendlyError(e);updateVoiceUI();});
  }

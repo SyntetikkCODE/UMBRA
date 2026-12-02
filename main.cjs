@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, nativeImage, shell, safeStorage, clipboard, desktopCapturer, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const {configureBackgroundRendering,keepWindowRendering}=require('./src/background-rendering.cjs');
+configureBackgroundRendering(app);
 const { pathToFileURL } = require('node:url');
 protocol.registerSchemesAsPrivileged([{ scheme: 'umbra', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 app.setName('HEXAGONE');
@@ -17,6 +19,7 @@ let ptt;
 let updates;
 let defaultAudio;
 let voiceOverlay;
+let voiceConnected=false;
 const captureSelection=require('./src/screen-capture.cjs').createCaptureSelection();
 const applicationAudio=require('./src/application-audio.cjs').createApplicationAudio({executable:app.isPackaged?path.join(process.resourcesPath,'UMBRA.AudioCapture.exe'):path.join(__dirname,'native/bin/UMBRA.AudioCapture.exe'),send:event=>{if(!win||win.isDestroyed())return false;win.webContents.send('capture:audio-data',event);return true;}});
 app.on('before-quit',()=>applicationAudio.stop());
@@ -29,6 +32,7 @@ const guard = e => { if (!trusted(e)) throw new Error('Origine refusée'); };
 function createWindow() {
   const placement=require('./src/test-window.cjs').testWindowPlacement(screen);
   win = new BrowserWindow({ width: 1540, height: 990, minWidth: 1120, minHeight: 740, ...(placement||{}), frame: false, backgroundColor: '#101010', show: false, title: 'HEXAGONE — Wardogs Companion', icon: path.join(__dirname, 'assets/hexagone.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  keepWindowRendering(win,{active:()=>voiceConnected});
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('umbra://app/')) e.preventDefault(); });
   win.webContents.on('render-process-gone',()=>{applicationAudio.stop();voiceOverlay?.clear();});
@@ -186,7 +190,7 @@ app.whenReady().then(async () => {
     throw new Error('Action textuelle invalide.');
   });
   ipcMain.on('voice:activity',(event,data)=>{guard(event);remote?.activity(data.speaking===true,data.channel);});
-  ipcMain.on('voice:status',(event,data)=>{guard(event);remote?.voiceStatus(data);});
+  ipcMain.on('voice:status',(event,data)=>{guard(event);voiceConnected=data?.connected===true;remote?.voiceStatus(data);});
   ipcMain.on('voice:overlay',(event,data)=>{guard(event);if(!remote?.token)return voiceOverlay.clear();voiceOverlay.update(data);});
   ipcMain.on('voice:overlay-profiles',(event,data)=>{guard(event);if(remote?.token)voiceOverlay.profiles(data);});
   for (const action of ['minimize', 'maximize', 'close']) ipcMain.on('window:' + action, e => { guard(e); if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize(); else win[action](); });

@@ -1,7 +1,7 @@
 {
   "name": "hexagone",
   "productName": "HEXAGONE",
-  "version": "0.22.2",
+  "version": "0.23.0",
   "description": "Communications et escouades pour les équipes Wardogs",
   "author": "HEXAGONE contributors",
   "private": true,
@@ -45,7 +45,8 @@
     "test:polish": "node tests/polish-ui.mjs",
     "test:startup": "node tests/startup-notices-ui.mjs",
     "test:reception": "node tests/reception-ui.mjs",
-    "test:members-overlay": "node tests/members-overlay-ui.mjs"
+    "test:members-overlay": "node tests/members-overlay-ui.mjs",
+    "test:voice-stability": "node tests/voice-stability-ui.mjs"
   },
   "devDependencies": {
     "@actions/artifact": "4.0.0",
@@ -69,6 +70,5 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/SyntetikkCODE/UMBRA.git"
-  },
-  "patchnotesVersion": "0.22.1"
+  }
 }

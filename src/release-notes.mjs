@@ -2,6 +2,17 @@
 // Early prototypes are grouped because their individual release logs were not retained.
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
+{
+  "version": "0.23.0",
+  "title": "Vocal et affichage en jeu",
+  "date": "2026-12-02",
+  "changes": [
+    "Affichage renforcé en arrière-plan pour éviter les gels de l’app et de l’overlay pendant le jeu.",
+    "Les listes d’affectation et de gestion gardent leur sélection quand quelqu’un parle.",
+    "Le ping vocal vers le serveur est affiché en bas à gauche.",
+    "Un briefing vide se ferme automatiquement après un court délai, même si les squads n’ont pas quitté le briefing manuellement."
+  ]
+},
   {
     "version": "0.22.1",
     "title": "Avatars en couleur",

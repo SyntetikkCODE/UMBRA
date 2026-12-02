@@ -1,12 +1,14 @@
 const fs=require('node:fs/promises'),path=require('node:path');
 const {DEFAULT_OVERLAY,overlaySettings,overlayBounds,overlayPayload,overlayProfiles}=require('./overlay-model.cjs');
+const {keepWindowRendering}=require('./background-rendering.cjs');
 function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,changed=()=>{}}){
  let settings={...DEFAULT_OVERLAY},payload=overlayPayload(),profiles=[],window=null,loaded=false,previewTimer=null,previewing=false,closed=false,writeQueue=Promise.resolve();
  const file=path.join(dataDir,'voice-overlay.json');
- let placement=null,drag=null;
+ let placement=null,drag=null,interactiveState=false;
  function save(next){const task=writeQueue.catch(()=>{}).then(async()=>{await fs.mkdir(dataDir,{recursive:true});await fs.writeFile(file+'.tmp',JSON.stringify(next),'utf8');await fs.rename(file+'.tmp',file);settings=next;render();return info();});writeQueue=task;return task;}
  function info(){return {settings:{...settings},displays:displays(),editing:!!placement};}
- function interactive(value){window?.setIgnoreMouseEvents(!value);window?.setMovable(value);window?.setFocusable(value);}
+ function interactive(value){if(!window||interactiveState===value)return;interactiveState=value;window.setIgnoreMouseEvents(!value);window.setMovable(value);window.setFocusable(value);}
+ function bounds(value){const current=window.getBounds();if(['x','y','width','height'].some(k=>current[k]!==value[k]))window.setBounds(value,false);}
  function clamp(bounds,area){return {...bounds,x:Math.round(Math.max(area.x,Math.min(bounds.x,area.x+area.width-bounds.width))),y:Math.round(Math.max(area.y,Math.min(bounds.y,area.y+area.height-bounds.height)))};}
  function displays(){return screen.getAllDisplays().map((d,i)=>({id:d.id,label:d.label||'Écran '+(i+1),primary:d.id===screen.getPrimaryDisplay().id}));}
  function display(){
@@ -17,6 +19,7 @@ function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,c
   if(closed||window&&!window.isDestroyed())return;
   window=new BrowserWindow({...overlayBounds(display().workArea,settings.corner,payload.speakers.length),title:'HEXAGONE — Overlay vocal',frame:false,transparent:true,backgroundColor:'#00000000',resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,focusable:false,skipTaskbar:true,alwaysOnTop:true,hasShadow:false,show:false,webPreferences:{preload:path.join(root,'overlay-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,focusOnNavigation:false}});
   window.setIgnoreMouseEvents(true);window.setAlwaysOnTop(true,'screen-saver');
+  interactiveState=false;keepWindowRendering(window);
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',e=>e.preventDefault());
   window.webContents.once('did-finish-load',()=>{loaded=true;window.webContents.send('voice-overlay:profiles',profiles);render();});
   window.on('closed',()=>{window=null;loaded=false;});window.loadURL('umbra://app/overlay.html');
@@ -27,7 +30,7 @@ function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,c
   ensureWindow();if(!loaded)return;
   const shown=placement&&!payload.connected?{...overlayPayload(),label:'Position de l’overlay'}:previewing&&!placement?{...overlayPayload(),preview:true,label:'Aperçu de l’overlay'}:payload;
   const groups=new Set(shown.speakers.filter(p=>p.groupId!=='primary').map(p=>p.groupId)).size;
-  if(!placement)window.setBounds(overlayBounds(display().workArea,settings.corner,shown.speakers.length,shown.extra,groups,settings.position),false);
+  if(!placement)bounds(overlayBounds(display().workArea,settings.corner,shown.speakers.length,shown.extra,groups,settings.position));
   interactive(!!placement);window.webContents.send('voice-overlay:render',{...shown,editing:!!placement});if(!window.isVisible())window.showInactive();
  }
  const reposition=()=>render();for(const e of ['display-added','display-removed','display-metrics-changed'])screen.on(e,reposition);

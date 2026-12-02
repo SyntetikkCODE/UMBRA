@@ -4,6 +4,13 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.23.0 — Vocal et affichage en jeu (2026-12-02)
+
+- Affichage renforcé en arrière-plan pour éviter les gels de l’app et de l’overlay pendant le jeu.
+- Les listes d’affectation et de gestion gardent leur sélection quand quelqu’un parle.
+- Le ping vocal vers le serveur est affiché en bas à gauche.
+- Un briefing vide se ferme automatiquement après un court délai, même si les squads n’ont pas quitté le briefing manuellement.
+
 ## 0.22.1 — Avatars en couleur (2026-11-30)
 
 - Une icône parmi dix couleurs pour les joueurs sans photo de profil. Chaque compte garde sa couleur, même après un changement de pseudo.

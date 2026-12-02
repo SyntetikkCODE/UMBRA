@@ -9,6 +9,7 @@ import {ChatStore} from './chat.mjs';
 import {MAX_MEDIA} from './chat-media.mjs';
 import {Sessions,sessionKey} from './sessions.mjs';
 import {voiceState} from '../src/voice-state.mjs';
+import {BriefingCleanup} from './briefing-cleanup.mjs';
 
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export async function startApi(config) {
@@ -19,6 +20,7 @@ export async function startApi(config) {
  const sessions=new Sessions(config.dataDir);await sessions.open(id=>accounts.db.accounts.some(a=>a.id===id));
  const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map();
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;
+ const briefingCleanup=new BriefingCleanup(config.briefingEmptyGraceMs??10000);
  const allowed=id=>{const state=accounts.session(id).state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:state.players.find(p=>p.id===id)?.admin&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
@@ -35,10 +37,15 @@ export async function startApi(config) {
   if(presenceBusy||!accounts.db.state)return;presenceBusy=true;
   try{
    const rooms=await rtc.listRooms(),wanted=new Set(accounts.db.state.players.flatMap(p=>allowed(p.id).map(c=>c.room))),present=new Map();
-   await Promise.all(rooms.filter(r=>wanted.has(r.name)).map(async r=>{try{present.set(r.name,new Set((await rtc.listParticipants(r.name)).map(p=>p.identity)));}catch{}}));
+   let complete=true;
+   await Promise.all(rooms.filter(r=>wanted.has(r.name)).map(async r=>{try{present.set(r.name,new Set((await rtc.listParticipants(r.name)).map(p=>p.identity)));}catch{complete=false;}}));
+   if(!complete){briefingCleanup.unavailable();return;}
    const next=accounts.db.state.players.map(p=>({id:p.id,channels:allowed(p.id).filter(c=>present.get(c.room)?.has(p.id)).map(({kind,room,label,squadId,operationId})=>({kind,room,label,squadId,operationId}))})).filter(p=>p.channels.length);
    if(JSON.stringify(next)!==JSON.stringify(liveUsers)){liveUsers=next;notify();}
-  }catch{}finally{presenceBusy=false;}
+   const occupied=new Set(next.flatMap(p=>p.channels.filter(c=>c.kind==='primary'&&c.operationId).map(c=>c.operationId)));
+   const expired=briefingCleanup.observe(accounts.db.state,occupied);
+   if(await briefingCleanup.close(accounts,expired,id=>!liveUsers.some(p=>p.channels.some(c=>c.kind==='primary'&&c.operationId===id)))){await reconcile();notify();}
+  }catch{briefingCleanup.unavailable();}finally{presenceBusy=false;}
  }
 
  async function reconcile() {
@@ -59,7 +66,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.20.0',needsRegistration:accounts.status().needsRegistration});
+   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.23.0',needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');
@@ -102,6 +109,7 @@ export async function startApi(config) {
     if(body.type==='settings')throw new Error('Les réglages audio restent locaux à chaque PC.');
     const memberships=()=>new Map(accounts.db.state.squads.flatMap(q=>q.slots.filter(t=>t.playerId).map(t=>[t.playerId,q.id]))),before=memberships();
     await accounts.action(body,id);const after=memberships();
+    if(body.type==='briefingJoin')briefingCleanup.touch(body.operationId);
     // Joining/changing a squad and a leader's new briefing call restore its normal voice destination.
     for(const [playerId,target]of visits)if(target==='lobby'&&(before.get(playerId)!==after.get(playerId)||body.type==='briefingJoin'&&after.get(playerId)===body.squadId))visits.delete(playerId);
     for(const [playerId,target]of forcedDestinations)if(before.get(playerId)!==after.get(playerId)||!accounts.db.state.squads.some(q=>q.id===target)&&target!=='lobby'||body.type==='briefingJoin'&&after.get(playerId)===body.squadId)forced.clear(playerId);
@@ -128,6 +136,7 @@ export async function startApi(config) {
    }
    if(req.method==='GET'&&route==='/voice/plan'){
     const channels=allowed(id),p=accounts.db.state.players.find(p=>p.id===id);
+    for(const c of channels)if(c.kind==='primary'&&c.operationId)briefingCleanup.touch(c.operationId);
     for(const c of channels){
      forced.record(accounts.session(id).state,id,c,{namespace,epoch});
      const token=new AccessToken(config.apiKey,config.apiSecret,{identity:id,name:p.name,ttl:120});
