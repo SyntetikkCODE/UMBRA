@@ -2,7 +2,11 @@
 
 ## Current status
 
-The application to SignPath Foundation was submitted on 2026-10-16 (submission confirmation received). No application approval, signing certificate or production signing grant is claimed at this stage. Unsigned review builds must be clearly labelled as such.
+The SignPath Foundation application was rejected because the project did not yet have enough public visibility. No Foundation certificate, signing approval or production signing grant has been obtained.
+
+On 2026-12-03, the 0.23.0 Windows installer, app executable and original audio-capture helper were checked locally and were not Authenticode-signed. The Ed25519 update manifest protects the update channel; it is not a Windows code-signing certificate. Builds must not be presented as Windows-certified or signed until their actual signatures have been verified.
+
+See [the Windows signing assessment](docs/WINDOWS-SIGNING.md) for the current options and the distinction between Smart App Control, SmartScreen and antivirus quarantine. The existing SignPath workflow below is an inactive proposal, not an available signing service.
 
 After acceptance, add the required statement with the Foundation’s authorization: “Free code signing provided by SignPath.io, certificate by SignPath Foundation”. Do not display this as an existing endorsement before acceptance.
 
