@@ -89,3 +89,7 @@ La 0.16.0 ajoute aussi le signal de début de partage dans le vocal actuel, le d
 ## Audio des applications Windows
 
 `npm run build:audio` compile notre passerelle WASAPI, écrite en C# et sans dépendance tierce, avec le compilateur .NET Framework Windows. Les commandes start/package/dist la construisent automatiquement. Le binaire est livré avec les sources MIT correspondantes dans LICENCES. Windows 11 (ou Windows build 20348+) permet de capturer le processus de la fenêtre et ses enfants ; les versions plus anciennes proposent le partage de fenêtre sans son. Aucun pilote audio n’est installé. Plusieurs fenêtres d’un même programme peuvent partager leur son. Un échec de capture ne bascule jamais vers tous les sons du PC.
+
+## Préparation Microsoft Store
+
+La fabrication MSIX x64 et le mode de mise à jour Store sont préparés. Le paquet de prévisualisation est local, non signé et utilise une identité fictive : il ne doit pas être distribué. La version EXE 0.23.1 publiée reste inchangée. Voir [la procédure Microsoft Store](docs/MICROSOFT-STORE.md) pour créer le compte gratuit, réserver le nom et fournir les quatre valeurs Partner Center. `npm run dist:store:preview` vérifie la fabrication ; `npm run dist:store` exige l’identité réelle. Aucune soumission, inscription ou publication Store n’est automatisée.

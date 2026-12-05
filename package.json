@@ -46,7 +46,10 @@
     "test:startup": "node tests/startup-notices-ui.mjs",
     "test:reception": "node tests/reception-ui.mjs",
     "test:members-overlay": "node tests/members-overlay-ui.mjs",
-    "test:voice-stability": "node tests/voice-stability-ui.mjs"
+    "test:voice-stability": "node tests/voice-stability-ui.mjs",
+    "dist:store": "node scripts/build-store.cjs",
+    "dist:store:preview": "node scripts/build-store.cjs --preview",
+    "test:store-ui": "node tests/store-ui.mjs"
   },
   "devDependencies": {
     "@actions/artifact": "4.0.0",

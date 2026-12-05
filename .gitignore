@@ -23,3 +23,6 @@ config.json
 wardogs-reference.png
 native/bin/
 
+
+store-dist/
+store/identity.local.json

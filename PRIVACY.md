@@ -8,7 +8,7 @@ HEXAGONE est un outil communautaire de communication. Le serveur par défaut est
 - Le serveur conserve profils, images de profil/bannières, grades, compositions, opérations, messages, réactions et pièces jointes. Ces informations sont partagées selon les droits et salons accessibles.
 - Le vocal transmet le micro aux salons autorisés via LiveKit/WebRTC. Caméra et partage d’écran transmettent aussi les images aux membres du vocal actuel, uniquement après action de l’utilisateur. Les autres membres choisissent le flux à regarder. L’application ne réalise pas d’enregistrement audio ou vidéo. Les tests micro et caméra restent locaux.
 - Le serveur reçoit la présence et les états parole/micro/casque afin d’afficher les participants et indicateurs.
-- Le service de mise à jour est contacté au lancement et périodiquement pour rechercher une version. Des métadonnées réseau comme l’adresse IP peuvent être visibles par les services contactés.
+- Pour la version EXE, le service de mise à jour est contacté au lancement et périodiquement pour rechercher une version. Pour la version Microsoft Store, les mises à jour sont gérées par le Store. Des métadonnées réseau comme l’adresse IP peuvent être visibles par les services contactés.
 - Les échanges de fichiers passent par le serveur de la team et sont accessibles selon les permissions du salon.
 
 ## Sur le PC
@@ -19,7 +19,7 @@ Les autorisations micro sont demandées pour le vocal ou le test. L’utilisateu
 
 ## Demandes
 
-Pour une suppression de compte ou de données, contacter l’administrateur du serveur utilisé. Pour la team P.H.A.N.T.O.M, passer par le staff de la communauté. Ne pas publier de mot de passe, de token ou de conversation privée dans les issues GitHub.
+Pour une suppression de compte ou de données, contacter l’administrateur du serveur utilisé. Pour la team HEXAGONE, passer par le staff de la communauté. Ne pas publier de mot de passe, de token ou de conversation privée dans les issues GitHub.
 
 Cette notice décrit le comportement du code actuel ; elle ne fixe pas à la place de chaque hébergeur une durée de conservation ou une procédure légale.
 

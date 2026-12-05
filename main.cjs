@@ -1,13 +1,14 @@
 const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, nativeImage, shell, safeStorage, clipboard, desktopCapturer, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const distribution=require('./src/distribution.cjs').readDistribution({isPackaged:app.isPackaged});
 const {legacy,DEFAULT_SERVER_URL,canonicalServerUrl,profileDirectory,migrateOriginStorage}=require('./src/legacy-brand.cjs');
 const {configureBackgroundRendering,keepWindowRendering}=require('./src/background-rendering.cjs');
 configureBackgroundRendering(app);
 const { pathToFileURL } = require('node:url');
 protocol.registerSchemesAsPrivileged(['hex',legacy.scheme].map(scheme=>({scheme,privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}})));
 app.setName('HEXAGONE');
-if(process.platform==='win32')app.setAppUserModelId('fr.lotus-order.hex');
+if(process.platform==='win32'&&distribution.channel!=='microsoft-store')app.setAppUserModelId('fr.lotus-order.hex');
 app.setPath('userData',profileDirectory(app.getPath('appData')));
 if (!app.requestSingleInstanceLock()) { app.quit(); } else {
 let win;
@@ -101,7 +102,7 @@ app.whenReady().then(async () => {
     guard(e); if(startupError&&!remote&&!channel.startsWith('network:')&&!channel.startsWith('updates:')) throw new Error(startupError); return fn(...args);
   });
   const {createUpdates}=require('./src/updates.cjs');
-  updates=createUpdates({app,changed:state=>{if(win&&!win.isDestroyed())win.webContents.send('updates:state',state);},beforeInstall:async()=>{ptt.stop();remote?.close();await accounts.queue;}});
+  updates=createUpdates({app,distribution,openStore:url=>shell.openExternal(url),changed:state=>{if(win&&!win.isDestroyed())win.webContents.send('updates:state',state);},beforeInstall:async()=>{ptt.stop();remote?.close();await accounts.queue;}});
   handle('updates:status',()=>updates.status());
   handle('overlay:settings',()=>voiceOverlay.info());
   handle('overlay:configure',value=>voiceOverlay.configure(value));

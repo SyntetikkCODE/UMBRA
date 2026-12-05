@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..'),violations=[];
-const excluded=new Set(['.git','node_modules','dist','artifacts','runtime','licenses-dist','.signpath']);
+const excluded=new Set(['.git','node_modules','dist','artifacts','runtime','licenses-dist','store-dist','.signpath']);
 async function scan(dir){for(const entry of await fs.readdir(dir,{withFileTypes:true})){
  if(excluded.has(entry.name))continue;const file=path.join(dir,entry.name),relative=path.relative(root,file).replaceAll('\\','/');
  if(entry.isDirectory()){await scan(file);continue;}
