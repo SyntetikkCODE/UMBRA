@@ -1,6 +1,6 @@
 # Third-party material
 
-UMBRA’s own code is offered under MIT. Third-party code, assets and trademarks retain their respective rights.
+HEXAGONE’s own code is offered under MIT. Third-party code, assets and trademarks retain their respective rights.
 
 | Component | License / source |
 |---|---|
@@ -17,7 +17,7 @@ UMBRA’s own code is offered under MIT. Third-party code, assets and trademarks
 
 The original game screenshot is excluded. Wardogs and BULKHEAD names are references to third parties; no endorsement is claimed. Native libraries can be replaced in the unpacked Electron distribution; corresponding sources and rebuild notes are included to support the LGPL component’s requirements.
 
-The UMBRA logo and notification tones were created for the application. Verify any future replacement asset’s provenance before committing it.
+The HEXAGONE logo and notification tones were created for the application. Verify any future replacement asset’s provenance before committing it.
 
 
-The share-start.wav notification added in 0.16.0 is an original, synthesized two-note UMBRA tone, covered by the project MIT license. No external recording is used.
+The share-start.wav notification added in 0.16.0 is an original, synthesized two-note HEXAGONE tone, covered by the project MIT license. No external recording is used.

@@ -3,6 +3,14 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.23.1",
+  "title": "HEXAGONE jusque dans les fichiers",
+  "date": "2026-12-05",
+  "changes": [
+    "Les composants audio, sauvegardes et fichiers de l’app portent désormais le nom HEXAGONE ou HEX. Tes comptes et réglages sont conservés."
+  ]
+},
+{
   "version": "0.23.0",
   "title": "Vocal et affichage en jeu",
   "date": "2026-12-02",
@@ -105,7 +113,7 @@ export const RELEASE_NOTES=[
   },
   {
     "version": "0.18.0",
-    "title": "UMBRA devient HEXAGONE",
+    "title": "Nouveau nom : HEXAGONE",
     "date": "2026-11-21",
     "changes": [
       "Nouveau nom, nouveau logo et couleurs bleues et rouges, dans l’app et sur le site.",
@@ -305,7 +313,7 @@ export const RELEASE_NOTES=[
       "Réglages organisés en catégories, avec les profils audio Standard, Studio et Personnalisé.",
       "Pour choisir un raccourci, appuie sur la touche voulue puis sur Entrée.",
       "Les cartes de squad proposent de choisir un poste libre ou de rejoindre le vocal. Ajout d’un son quand on quitte un vocal.",
-      "Logo et nom UMBRA en jaune, avec le nom Wardogs Companion sur le site."
+      "Logo et nom de l’app en jaune, avec le nom Wardogs Companion sur le site."
     ]
   },
   {

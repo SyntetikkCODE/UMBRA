@@ -6,9 +6,9 @@ Projet communautaire indépendant. Aucune affiliation ou validation par l’édi
 
 ## État de cette copie
 
-Client et API 0.23.0 : affichage en arrière-plan, sélections de gestion stables, ping vocal et fermeture des briefings vides.
+Client 0.23.1 : noms de composants et fichiers harmonisés avec HEXAGONE. API de production compatible 0.23.0.
 
-La version 0.18.0 marque le passage d’UMBRA à HEXAGONE : nouveau nom, logo de la structure, accents bleus et rouges. Les fonctions, comptes, sessions, réglages et données existants sont conservés. Les identifiants techniques de stockage, d’installation et de mise à jour sont maintenus pour assurer cette continuité.
+La version 0.18.0 introduit HEXAGONE, le logo de la structure et les accents bleus et rouges. La version 0.23.1 renomme aussi les composants, les exports et le dossier de données. Les anciens comptes, sessions et réglages sont repris automatiquement. Les rares anciens identifiants conservés dans les modules `legacy-*` servent uniquement à cette migration.
 
 Le partage de fenêtre transmet le son du programme sélectionné sous Windows compatible ; plusieurs fenêtres du même programme peuvent partager leur audio. Les correctifs de déplacement et de reconnexion vocale de la version 0.16.2 sont conservés. La candidature SignPath Foundation a été refusée faute de visibilité publique suffisante. **Aucune signature Authenticode SignPath n’est acquise.** Le téléchargement officiel reste sur le site.
 
@@ -45,13 +45,13 @@ npm run test:companion
 npm start
 ```
 
-Le mode de préparation hors ligne se lance en définissant `UMBRA_OFFLINE=1`. Pour une autre communauté, définir `UMBRA_SERVER_URL` ou changer le serveur dans les réglages. `UMBRA_DATA_DIR` permet d’isoler les données de développement. Ne pas utiliser de vrais comptes de joueurs dans les tests.
+Le mode de préparation hors ligne se lance en définissant `HEX_OFFLINE=1`. Pour une autre communauté, définir `HEX_SERVER_URL` ou changer le serveur dans les réglages. `HEX_DATA_DIR` permet d’isoler les données de développement. Ne pas utiliser de vrais comptes de joueurs dans les tests.
 
 ## Vérifications voix et vidéo
 
-Les tests de vocal et de médias utilisent un moteur LiveKit local séparé : définir `UMBRA_LIVEKIT_EXE` avec le chemin de son exécutable, puis lancer `npm run test:voice` et `npm run test:media` séparément. Aucun compte de production n’est créé.
+Les tests de vocal et de médias utilisent un moteur LiveKit local séparé : définir `HEX_LIVEKIT_EXE` avec le chemin de son exécutable, puis lancer `npm run test:voice` et `npm run test:media` séparément. Aucun compte de production n’est créé.
 
-Le test médias utilise une caméra et un micro générés, capture une fenêtre de test native explicitement choisie et vérifie les images reçues entre deux clients. `UMBRA_FAKE_MEDIA=1` permet un deuxième passage avec les périphériques Chromium synthétiques. Les essais vidéo désactivent le GPU uniquement pour leurs processus, à cause d’un échec de capture synthétique observé avec le rendu accéléré local. Les vrais périphériques, Wardogs au premier plan et la charge à 40 joueurs restent à vérifier avec l’équipe.
+Le test médias utilise une caméra et un micro générés, capture une fenêtre de test native explicitement choisie et vérifie les images reçues entre deux clients. `HEX_FAKE_MEDIA=1` permet un deuxième passage avec les périphériques Chromium synthétiques. Les essais vidéo désactivent le GPU uniquement pour leurs processus, à cause d’un échec de capture synthétique observé avec le rendu accéléré local. Les vrais périphériques, Wardogs au premier plan et la charge à 40 joueurs restent à vérifier avec l’équipe.
 
 ## Fabriquer un installeur de revue
 
@@ -69,7 +69,7 @@ La signature Authenticode et la signature Ed25519 des annonces de mise à jour s
 
 ## Comptes et hébergement
 
-Le serveur Node et le moteur LiveKit sont des services distincts. `server/run.mjs` lit une configuration privée à l’emplacement indiqué par `UMBRA_SERVER_CONFIG`. Ne jamais versionner ce fichier, les bases de comptes ou les clés LiveKit. Le serveur applique les droits avec l’identité de session ; les mots de passe sont hachés avec scrypt.
+Le serveur Node et le moteur LiveKit sont des services distincts. `server/run.mjs` lit une configuration privée à l’emplacement indiqué par `HEX_SERVER_CONFIG`. Ne jamais versionner ce fichier, les bases de comptes ou les clés LiveKit. Le serveur applique les droits avec l’identité de session ; les mots de passe sont hachés avec scrypt.
 
 ## Licence et contributions
 
@@ -80,7 +80,7 @@ Le code propre à HEXAGONE est proposé sous [MIT](LICENSE), avec les exceptions
 
 ## Recette média isolée
 
-`npm run test:media` démarre deux clients et une API de validation séparée. Fournir le moteur LiveKit Windows via `UMBRA_LIVEKIT_EXE` (ou runtime/livekit-server.exe). La caméra est synthétique ; le partage capture une fenêtre de mire créée par le test. Aucun compte réel n’est utilisé. Les vraies webcams, le partage du son Windows et la charge à 40 joueurs doivent aussi être vérifiés avec la team.
+`npm run test:media` démarre deux clients et une API de validation séparée. Fournir le moteur LiveKit Windows via `HEX_LIVEKIT_EXE` (ou runtime/livekit-server.exe). La caméra est synthétique ; le partage capture une fenêtre de mire créée par le test. Aucun compte réel n’est utilisé. Les vraies webcams, le partage du son Windows et la charge à 40 joueurs doivent aussi être vérifiés avec la team.
 
 Les clés de rôles enregistrées restent stables : `Infanterie` s’affiche Entry Frag, `Sniper` s’affiche Recon et `Recon` s’affiche Breacher. Cette présentation préserve les anciennes affectations, profils et modèles sans migration ambiguë entre les deux Recon. Les postes personnalisés conservent leur nom.
 

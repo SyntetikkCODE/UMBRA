@@ -4,6 +4,10 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.23.1 — HEXAGONE jusque dans les fichiers (2026-12-05)
+
+- Les composants audio, sauvegardes et fichiers de l’app portent désormais le nom HEXAGONE ou HEX. Tes comptes et réglages sont conservés.
+
 ## 0.23.0 — Vocal et affichage en jeu (2026-12-02)
 
 - Affichage renforcé en arrière-plan pour éviter les gels de l’app et de l’overlay pendant le jeu.
@@ -65,7 +69,7 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 - Les échecs de connexion au vocal affichent un message lisible. Les clics répétés ne lancent plus plusieurs connexions.
 - Le site et le téléchargement passent sur hexagone.lotus-order.fr. L’ancienne adresse continue de distribuer les mises à jour.
 
-## 0.18.0 — UMBRA devient HEXAGONE (2026-11-21)
+## 0.18.0 — Nouveau nom : HEXAGONE (2026-11-21)
 
 - Nouveau nom, nouveau logo et couleurs bleues et rouges, dans l’app et sur le site.
 - La mise à jour conserve les comptes, les messages et les réglages de l’installation existante.
@@ -188,7 +192,7 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 - Réglages organisés en catégories, avec les profils audio Standard, Studio et Personnalisé.
 - Pour choisir un raccourci, appuie sur la touche voulue puis sur Entrée.
 - Les cartes de squad proposent de choisir un poste libre ou de rejoindre le vocal. Ajout d’un son quand on quitte un vocal.
-- Logo et nom UMBRA en jaune, avec le nom Wardogs Companion sur le site.
+- Logo et nom de l’app en jaune, avec le nom Wardogs Companion sur le site.
 
 ## 0.7.0 — Escouades et panneau vocal
 

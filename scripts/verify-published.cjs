@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {verifyManifest,validateManifest}=require('../src/update-verification.cjs');
 const yaml=require('js-yaml');
 (async()=>{
- const base='https://umbra.lotus-order.fr/umbra-updates/';
+ const base='https://hexagone.lotus-order.fr/updates/';
  const bytes=Buffer.from(await (await fetch(base+'latest.yml')).arrayBuffer()),signature=await (await fetch(base+'latest.yml.sig')).text();
  verifyManifest(bytes,signature,fs.readFileSync(path.join(__dirname,'../assets/update-public-key.pem')));
  const info=validateManifest(yaml.load(bytes.toString('utf8')));assert.equal(info.version,require('../package.json').version);

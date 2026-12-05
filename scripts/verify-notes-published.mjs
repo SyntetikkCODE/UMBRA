@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {RELEASE_NOTES,releaseNotesMarkdown} from '../src/release-notes.mjs';
-const version=RELEASE_NOTES[0].version,origin='https://umbra.lotus-order.fr';
+const version=RELEASE_NOTES[0].version,origin='https://hexagone.lotus-order.fr';
 const homepage=await fetch(origin+'/?notes='+version);assert.equal(homepage.status,200);assert.ok((await homepage.text()).includes('href="patchnotes/"'));
 const response=await fetch(origin+'/patchnotes/?v='+version);assert.equal(response.status,200);assert.ok(response.headers.get('content-type')?.includes('text/html'));const page=await response.text();
 for(const release of RELEASE_NOTES)assert.ok(page.includes('data-release="'+release.version+'"'),'Missing website release '+release.version);

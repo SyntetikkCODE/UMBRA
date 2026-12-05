@@ -20,10 +20,10 @@ export class VoiceClient {
   this.ping=new VoicePing(()=>this.enabled&&!this.networkDown?this.rooms.get('primary')?.room:null,()=>this.notify());
   this.participantVolumes=new ParticipantVolumes();this.repairTasks=new Map();
   this.streamAudioPreferences=new StreamAudioPreferences();this.streamDucking=false;
-  this.screenQuality='720p';try{const saved=localStorage.getItem('umbra-screen-quality');if(saved)this.screenQuality=screenQuality(saved).id;}catch{}
+  this.screenQuality='720p';try{const saved=localStorage.getItem('hex-screen-quality');if(saved)this.screenQuality=screenQuality(saved).id;}catch{}
    this.keyLabels={};this.capturingKey=false;this.bindings=[];this.mediaBusy=false;this.mediaTracks=new Map();this.watching=new Set();this.cameraDevice='';this.lastLevelDb=null;this.onShortcut=()=>{};
-   try{const preferences=JSON.parse(localStorage.getItem('umbra-voice')||'{}');this.mode=preferences.mode==='ptt'?'ptt':'vad';this.keys=validateKeys({...this.keys,...preferences.keys});this.keyLabels=preferences.labels||{};}catch{}
-  try{this.bindings=validateBindings(this.keys,JSON.parse(localStorage.getItem('umbra-custom-shortcuts')||'[]'));}catch{}
+   try{const preferences=JSON.parse(localStorage.getItem('hex-voice')||'{}');this.mode=preferences.mode==='ptt'?'ptt':'vad';this.keys=validateKeys({...this.keys,...preferences.keys});this.keyLabels=preferences.labels||{};}catch{}
+  try{this.bindings=validateBindings(this.keys,JSON.parse(localStorage.getItem('hex-custom-shortcuts')||'[]'));}catch{}
   bridge.onPtt(held=>{const previous=this.nativeHeld;this.nativeHeld=held;this.applyTransmit();this.reportStatus();this.applyVolumes();for(const b of this.bindings)if(b.action!=='muteHold'&&held[b.id]&&!previous[b.id]&&!this.capturingKey)this.onShortcut(b.action);this.notify();});
  }
  get effectiveMuted(){return this.muted||this.bindings.some(b=>b.action==='muteHold'&&this.nativeHeld[b.id]);}
@@ -35,7 +35,7 @@ export class VoiceClient {
  mediaParticipants(){const room=this.primaryRoom;if(!room)return [];return [room.localParticipant,...room.remoteParticipants.values()].map(p=>({id:p.identity,name:p.name||p.identity,local:p===room.localParticipant,screen:!!p.getTrackPublication(Track.Source.ScreenShare)&&!p.getTrackPublication(Track.Source.ScreenShare).isMuted,camera:!!p.getTrackPublication(Track.Source.Camera)&&!p.getTrackPublication(Track.Source.Camera).isMuted})).filter(p=>p.screen||p.camera);}
  watchMedia(id,source){this.watching.clear();if(id)this.watching.add(id+':'+source);this.updateSubscriptions();this.notify();}
  updateSubscriptions(){const room=this.primaryRoom;if(!room)return;for(const p of room.remoteParticipants.values())for(const publication of p.trackPublications.values()){const source=publication.source,subscribe=source===Track.Source.Microphone||this.watching.has(p.identity+':'+source)||source===Track.Source.ScreenShareAudio&&this.watching.has(p.identity+':'+Track.Source.ScreenShare);if(publication.isSubscribed!==subscribe)publication.setSubscribed(subscribe);}}
- async configureBindings(bindings){const next=validateBindings(this.keys,bindings),native=nativeBindings(this.keys,next,this.keyLabels);if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);localStorage.setItem('umbra-custom-shortcuts',JSON.stringify(next));this.bindings=next;this.nativeHeld={};await this.applyTransmit();this.reportStatus();this.notify();}
+ async configureBindings(bindings){const next=validateBindings(this.keys,bindings),native=nativeBindings(this.keys,next,this.keyLabels);if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);localStorage.setItem('hex-custom-shortcuts',JSON.stringify(next));this.bindings=next;this.nativeHeld={};await this.applyTransmit();this.reportStatus();this.notify();}
  get label(){return this.rooms.get('primary')?.channel.label||'Vocal déconnecté';}
  setVolumeScope(scope){const players=this.participantVolumes.load(scope),streams=this.streamAudioPreferences.load(scope);if(players||streams)this.applyVolumes();}
  participantVolume(id){return this.participantVolumes.get(id);}
@@ -145,7 +145,7 @@ export class VoiceClient {
     if(!['ptt','vad'].includes(mode))throw new Error('Mode vocal invalide.');const native=nativeBindings(keys,this.bindings,labels);
     if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);
     this.mode=mode;this.keys={...keys};this.keyLabels=Object.fromEntries(['primary','leaders','broadcast'].filter(k=>typeof labels[k]==='string'&&labels[k].length<=24).map(k=>[k,labels[k]]));
-    localStorage.setItem('umbra-voice',JSON.stringify({mode,keys:this.keys,labels:this.keyLabels}));await this.applyTransmit();this.notify();
+    localStorage.setItem('hex-voice',JSON.stringify({mode,keys:this.keys,labels:this.keyLabels}));await this.applyTransmit();this.notify();
    }
    async captureShortcut(active){this.capturingKey=active;this.nativeHeld={};this.pointerHeld={};await this.applyTransmit();if(active){await this.bridge.pttStop();this.hooksStarted=false;}else if(this.enabled){await this.bridge.pttStart(this.shortcutKeys);this.hooksStarted=true;}}
  addVisualTrack(track,publication,participant,local=false){
@@ -164,7 +164,7 @@ export class VoiceClient {
   if(this.mediaBusy)throw new Error('Un changement vidéo est déjà en cours.');this.mediaBusy=true;this.notify();
   try{await this.bridge.selectCapture(sourceId,audio);await room.localParticipant.setScreenShareEnabled(true,options.capture,options.publish);
    if(windowAudio&&this.primaryRoom===room&&this.enabled){const graph=await applicationAudio(this.bridge,sourceId,error=>{this.error=error.message;this.stopScreen().catch(()=>{});this.notify();});this.applicationAudio=graph;if(this.primaryRoom!==room||!this.enabled)await this.stopApplicationAudio();else await room.localParticipant.publishTrack(new LocalAudioTrack(graph.stream.getAudioTracks()[0],undefined,true),{...options.publish,source:Track.Source.ScreenShareAudio});}
-   if(this.primaryRoom!==room||!this.enabled)await room.localParticipant.setScreenShareEnabled(false);else{this.screenQuality=quality;localStorage.setItem('umbra-screen-quality',quality);this.sounds.play('share-start');}
+   if(this.primaryRoom!==room||!this.enabled)await room.localParticipant.setScreenShareEnabled(false);else{this.screenQuality=quality;localStorage.setItem('hex-screen-quality',quality);this.sounds.play('share-start');}
   }catch(error){await this.stopApplicationAudio();await room.localParticipant.setScreenShareEnabled(false).catch(()=>{});throw error;}finally{await this.bridge.cancelCapture().catch(()=>{});this.mediaBusy=false;this.notify();}
  }
  async stopApplicationAudio(){const graph=this.applicationAudio;this.applicationAudio=null;if(graph)await graph.close();else await this.bridge.stopApplicationAudio?.().catch(()=>{});}

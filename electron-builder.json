@@ -1,5 +1,5 @@
 {
-  "appId": "fr.lotus-order.umbra",
+  "appId": "fr.lotus-order.hex",
   "productName": "HEXAGONE",
   "directories": {
     "output": "dist",
@@ -35,13 +35,13 @@
     },
     {
       "from": "native/AudioCapture.cs",
-      "to": "LICENCES/UMBRA-AudioCapture.cs"
+      "to": "LICENCES/HEX-AudioCapture.cs"
     }
   ],
   "publish": [
     {
       "provider": "generic",
-      "url": "https://hexagone.lotus-order.fr/umbra-updates/"
+      "url": "https://hexagone.lotus-order.fr/updates/"
     }
   ],
   "win": {
@@ -70,12 +70,13 @@
       "fr_FR"
     ],
     "runAfterFinish": true,
-    "packElevateHelper": false
+    "packElevateHelper": false,
+    "guid": "c1ee7716-c306-5596-8ef5-cd0c4e71fd71"
   },
   "extraResources": [
     {
-      "from": "native/bin/UMBRA.AudioCapture.exe",
-      "to": "UMBRA.AudioCapture.exe"
+      "from": "native/bin/HEX.AudioCapture.exe",
+      "to": "HEX.AudioCapture.exe"
     }
   ]
 }

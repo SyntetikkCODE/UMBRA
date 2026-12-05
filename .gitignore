@@ -16,6 +16,7 @@ licenses-dist/
 !assets/update-public-key.pem
 connection.json
 remembered-sessions.json
+hex-accounts.json
 umbra-v2.json
 accounts.json
 config.json

@@ -1,14 +1,14 @@
 const { app, BrowserWindow, ipcMain, protocol, net, session, dialog, nativeImage, shell, safeStorage, clipboard, desktopCapturer, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
+const {legacy,DEFAULT_SERVER_URL,canonicalServerUrl,profileDirectory,migrateOriginStorage}=require('./src/legacy-brand.cjs');
 const {configureBackgroundRendering,keepWindowRendering}=require('./src/background-rendering.cjs');
 configureBackgroundRendering(app);
 const { pathToFileURL } = require('node:url');
-protocol.registerSchemesAsPrivileged([{ scheme: 'umbra', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+protocol.registerSchemesAsPrivileged(['hex',legacy.scheme].map(scheme=>({scheme,privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}})));
 app.setName('HEXAGONE');
-if(process.platform==='win32')app.setAppUserModelId('fr.lotus-order.umbra');
-app.setPath('userData',path.join(app.getPath('appData'),'UMBRA'));
-if (process.env.UMBRA_DATA_DIR) app.setPath('userData', path.resolve(process.env.UMBRA_DATA_DIR));
+if(process.platform==='win32')app.setAppUserModelId('fr.lotus-order.hex');
+app.setPath('userData',profileDirectory(app.getPath('appData')));
 if (!app.requestSingleInstanceLock()) { app.quit(); } else {
 let win;
 let accounts;
@@ -21,25 +21,26 @@ let defaultAudio;
 let voiceOverlay;
 let voiceConnected=false;
 const captureSelection=require('./src/screen-capture.cjs').createCaptureSelection();
-const applicationAudio=require('./src/application-audio.cjs').createApplicationAudio({executable:app.isPackaged?path.join(process.resourcesPath,'UMBRA.AudioCapture.exe'):path.join(__dirname,'native/bin/UMBRA.AudioCapture.exe'),send:event=>{if(!win||win.isDestroyed())return false;win.webContents.send('capture:audio-data',event);return true;}});
+const applicationAudio=require('./src/application-audio.cjs').createApplicationAudio({executable:app.isPackaged?path.join(process.resourcesPath,'HEX.AudioCapture.exe'):path.join(__dirname,'native/bin/HEX.AudioCapture.exe'),send:event=>{if(!win||win.isDestroyed())return false;win.webContents.send('capture:audio-data',event);return true;}});
 app.on('before-quit',()=>applicationAudio.stop());
 const {mediaPermissionCheck,mediaPermissionRequest}=require('./src/media-permissions.cjs');
 const withPreferences=state=>({...state,settings:{...defaultAudio,...(remote?audioPreferences:state.settings)}});
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-const trusted = e => e.sender === win?.webContents && e.senderFrame?.url.startsWith('umbra://app/');
+const trusted = e => e.sender === win?.webContents && e.senderFrame?.url.startsWith('hex://app/');
 const guard = e => { if (!trusted(e)) throw new Error('Origine refusée'); };
-function createWindow() {
+async function createWindow() {
   const placement=require('./src/test-window.cjs').testWindowPlacement(screen);
   win = new BrowserWindow({ width: 1540, height: 990, minWidth: 1120, minHeight: 740, ...(placement||{}), frame: false, backgroundColor: '#101010', show: false, title: 'HEXAGONE — Wardogs Companion', icon: path.join(__dirname, 'assets/hexagone.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
   keepWindowRendering(win,{active:()=>voiceConnected});
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('umbra://app/')) e.preventDefault(); });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('hex://app/')) e.preventDefault(); });
   win.webContents.on('render-process-gone',()=>{applicationAudio.stop();voiceOverlay?.clear();});
   win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)applicationAudio.stop();});
   win.on('closed',()=>{applicationAudio.stop();voiceOverlay?.close();});
+  try{await migrateOriginStorage(win);}catch(error){dialog.showErrorBox('HEXAGONE','Impossible de récupérer les anciens réglages. Tes données ont été conservées.');throw error;}
   win.once('ready-to-show', () => placement?win.showInactive():win.show());
-  win.loadURL('umbra://app/index.html');
+  await win.loadURL('hex://app/index.html');
 }
 app.whenReady().then(async () => {
   const {DEFAULT_AUDIO}=await import('./src/audio.mjs');defaultAudio=DEFAULT_AUDIO;
@@ -60,7 +61,7 @@ app.whenReady().then(async () => {
       if(win&&!win.isDestroyed())win.webContents.send('network:event',event);
     }):null;
   };
-  const configured=process.env.UMBRA_SERVER_URL || (process.env.UMBRA_OFFLINE?'':saved.url ?? 'https://lotus-order.fr/umbra-api');
+  const configured=canonicalServerUrl(process.env.HEX_SERVER_URL || (process.env.HEX_OFFLINE?'':saved.url ?? DEFAULT_SERVER_URL));
   setRemote(configured);
   const saveConnection=()=>fs.mkdir(app.getPath('userData'),{recursive:true}).then(()=>fs.writeFile(preferencesFile,JSON.stringify({url:remote?.base||'',audioPreferences}),'utf8'));
   const {RememberedSession}=require('./src/remembered-session.cjs');
@@ -74,21 +75,25 @@ app.whenReady().then(async () => {
     r.state=withPreferences(r.state);return r;
   };
 
-  protocol.handle('umbra', request => {
+  const serve=request=>{
     const url = new URL(request.url);
     if (url.hostname !== 'app') return new Response('', { status: 403 });
+    if(url.pathname==='/brand-migration.html')return new Response('<!doctype html><title>HEXAGONE</title>',{headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'"}});
+    if(url.protocol!=='hex:')return new Response('',{status:403});
     const file = path.resolve(__dirname, '.' + decodeURIComponent(url.pathname));
     const relative = path.relative(__dirname, file);
     if (relative.startsWith('..') || path.isAbsolute(relative)) return new Response('', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
-  });
+  };
+  protocol.handle('hex',serve);
+  protocol.handle(legacy.scheme,serve);
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
-    const internal=wc === win?.webContents && wc.getURL().startsWith('umbra://app/');
+    const internal=wc === win?.webContents && wc.getURL().startsWith('hex://app/');
     callback(mediaPermissionRequest(internal&&(permission!=='fullscreen'||details.isMainFrame!==false),permission,details.mediaTypes,captureSelection.pending()));
   });
   session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => mediaPermissionCheck(wc===win?.webContents,permission,origin,details.mediaType));
   session.defaultSession.setDisplayMediaRequestHandler(async(request,callback)=>{
-    if(request.frame!==win?.webContents.mainFrame||!request.frame.url.startsWith('umbra://app/'))return callback(null);
+    if(request.frame!==win?.webContents.mainFrame||!request.frame.url.startsWith('hex://app/'))return callback(null);
     const chosen=captureSelection.consume();if(!chosen)return callback(null);
     try{const sources=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:0,height:0}}),source=sources.find(s=>s.id===chosen.id);callback(require('./src/screen-capture.cjs').captureStreams(source,chosen,request.audioRequested,applicationAudio));}catch{callback(null);}
   });
@@ -150,13 +155,13 @@ app.whenReady().then(async () => {
   });
   handle('state:export', async () => {
     const state=remote?(await remote.request('state')).state:accounts.session().state;
-    const result=await dialog.showSaveDialog(win,{title:'Exporter les escouades',defaultPath:'umbra-escouades.json',filters:[{name:'Sauvegarde UMBRA',extensions:['json']}]});
+    const result=await dialog.showSaveDialog(win,{title:'Exporter les escouades',defaultPath:'hex-escouades.json',filters:[{name:'Sauvegarde HEX',extensions:['json']}]});
     if(result.canceled)return false;
     await fs.writeFile(result.filePath,JSON.stringify(state,null,2),'utf8');return true;
   });
   handle('state:import', async () => {
     if(remote){const r=await remote.request('state');if(!r.state.players.find(p=>p.id===r.state.currentUserId).admin)throw new Error('Action réservée aux admins.');}else accounts.admin();
-    const result=await dialog.showOpenDialog(win,{title:'Importer les escouades',filters:[{name:'Sauvegarde UMBRA',extensions:['json']}],properties:['openFile']});
+    const result=await dialog.showOpenDialog(win,{title:'Importer les escouades',filters:[{name:'Sauvegarde HEX',extensions:['json']}],properties:['openFile']});
     if(result.canceled)return null;
     if((await fs.stat(result.filePaths[0])).size>20000000)throw new Error('Fichier trop volumineux');
     const candidate=JSON.parse(await fs.readFile(result.filePaths[0],'utf8'));if(remote){const {validateState}=await import('./src/model.mjs');validateState(candidate);return candidate;}return accounts.validateImport(candidate);
@@ -167,7 +172,7 @@ app.whenReady().then(async () => {
   handle('capture:cancel',()=>{captureSelection.clear();applicationAudio.cancelGrant();return true;});
   handle('capture:audio-start',(id,sessionId)=>applicationAudio.start(id,sessionId));
   handle('capture:audio-stop',id=>applicationAudio.stop(id));
-  handle('network:configure',async url=>{if(url)url=serverUrl(url);if(!remote&&url)audioPreferences=accounts.db?.state?.settings||audioPreferences||defaultAudio;ptt.stop();await remembered.clear();setRemote(url);await saveConnection();return {shared:!!remote,url:remote?.base||''};});
+  handle('network:configure',async url=>{if(url)url=canonicalServerUrl(serverUrl(url));if(!remote&&url)audioPreferences=accounts.db?.state?.settings||audioPreferences||defaultAudio;ptt.stop();await remembered.clear();setRemote(url);await saveConnection();return {shared:!!remote,url:remote?.base||''};});
   handle('network:invite',()=>{if(!remote)throw new Error('Connexion au serveur requise.');return remote.request('admin/invite');});
   handle('voice:plan',()=>{if(!remote)throw new Error('Connecte-toi à un serveur partagé pour utiliser le vocal.');return remote.request('voice/plan');});
   handle('voice:disconnect',async()=>{ptt.stop();voiceOverlay.clear();if(remote?.token)try{await remote.request('voice/disconnect',{});}catch{}return true;});
@@ -185,7 +190,7 @@ app.whenReady().then(async () => {
     if(['send','create','delete','discard','update','duplicate','react','pin','delete-message'].includes(method))return remote.request('chat/'+method,data);
     if(method==='upload'){if(typeof data.channelId!=='string'||typeof data.name!=='string'||!(data.bytes instanceof Uint8Array)||data.bytes.byteLength>25*1024*1024)throw new Error('Fichier invalide.');return remote.upload(data.channelId,data.name,Buffer.from(data.bytes));}
     if(method==='attachment'){if(typeof data.id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(data.id))throw new Error('Média invalide.');return remote.attachment(data.id);}
-    if(method==='saveAttachment')return (async()=>{if(typeof data.id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(data.id))throw new Error('Média invalide.');const result=await remote.attachment(data.id),extension={'image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[result.type];if(!extension)throw new Error('Format invalide.');const chosen=await dialog.showSaveDialog(win,{title:'Enregistrer la pièce jointe',defaultPath:'UMBRA-media.'+extension,filters:[{name:'Média',extensions:[extension]}]});if(chosen.canceled)return false;await fs.writeFile(chosen.filePath,result.bytes);return true;})();
+    if(method==='saveAttachment')return (async()=>{if(typeof data.id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(data.id))throw new Error('Média invalide.');const result=await remote.attachment(data.id),extension={'image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[result.type];if(!extension)throw new Error('Format invalide.');const chosen=await dialog.showSaveDialog(win,{title:'Enregistrer la pièce jointe',defaultPath:'HEX-media.'+extension,filters:[{name:'Média',extensions:[extension]}]});if(chosen.canceled)return false;await fs.writeFile(chosen.filePath,result.bytes);return true;})();
     if(method==='openLink'){const url=new URL(data.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Lien invalide.');return shell.openExternal(url.href);}
     throw new Error('Action textuelle invalide.');
   });
@@ -194,7 +199,7 @@ app.whenReady().then(async () => {
   ipcMain.on('voice:overlay',(event,data)=>{guard(event);if(!remote?.token)return voiceOverlay.clear();voiceOverlay.update(data);});
   ipcMain.on('voice:overlay-profiles',(event,data)=>{guard(event);if(remote?.token)voiceOverlay.profiles(data);});
   for (const action of ['minimize', 'maximize', 'close']) ipcMain.on('window:' + action, e => { guard(e); if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize(); else win[action](); });
-  createWindow();
+  await createWindow();
   updates.start();
 });
 app.on('window-all-closed', () => app.quit());

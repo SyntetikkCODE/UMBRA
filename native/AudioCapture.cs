@@ -1,8 +1,14 @@
-// Original UMBRA process-loopback bridge. MIT license, see ../LICENSE.
+// Original HEXAGONE process-loopback bridge. MIT license, see ../LICENSE.
 using System;
+using System.Reflection;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
+[assembly: AssemblyTitle("HEX Audio Capture")]
+[assembly: AssemblyProduct("HEXAGONE")]
+[assembly: AssemblyCompany("HEXAGONE contributors")]
+[assembly: AssemblyVersion("0.23.1.0")]
+[assembly: AssemblyFileVersion("0.23.1.0")]
 
 [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IAudioClient {
@@ -72,7 +78,7 @@ public static class AudioCapture {
    Check(client.Initialize(0,0x80060000,5000000,0,ref format,IntPtr.Zero));
    using(AutoResetEvent ready=new AutoResetEvent(false)) {
     Check(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()));Guid captureId=typeof(IAudioCaptureClient).GUID;object service;Check(client.GetService(ref captureId,out service));capture=(IAudioCaptureClient)service;
-    Check(client.Start());Stream output=Console.OpenStandardOutput();byte[] header=new byte[]{85,77,66,82,65,80,67,77,128,187,0,0,2,0,16,0};output.Write(header,0,header.Length);output.Flush();
+    Check(client.Start());Stream output=Console.OpenStandardOutput();byte[] header=new byte[]{72,69,88,65,71,80,67,77,128,187,0,0,2,0,16,0};output.Write(header,0,header.Length);output.Flush();
     Thread input=new Thread(delegate(){try{Console.OpenStandardInput().ReadByte();}catch{}stopping=true;});input.IsBackground=true;input.Start();
     while(!stopping) {
      uint current;if(!IsWindow(window)||GetWindowThreadProcessId(window,out current)==0||current!=process)break;

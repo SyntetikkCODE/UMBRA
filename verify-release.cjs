@@ -7,5 +7,5 @@ for(const file of shipped)assert.deepEqual(asar.extractFile(archive,path.join(..
 const files=asar.listPackage(archive);assert.ok(!files.some(f=>/^[/\\](tests|artifacts|runtime)[/\\]/.test(f)));
 assert.ok(files.some(f=>f.endsWith('.node')));assert.ok(fs.existsSync(path.join(output,'resources/app.asar.unpacked')));
 assert.deepEqual(fs.readFileSync(path.join(output,'LIRE-MOI.md')),fs.readFileSync(path.join(root,'LIRE-MOI.md')));
-assert.ok(fs.existsSync(path.resolve(output,'../UMBRA-Setup-'+pkg.version+'-win64.exe')));
+assert.ok(fs.existsSync(path.resolve(output,'../HEXAGONE-Setup-'+pkg.version+'-win64.exe')));
 console.log('Final '+pkg.version+' installer matches source ('+shipped.length+' files), includes sounds and native bindings, excludes test data.');

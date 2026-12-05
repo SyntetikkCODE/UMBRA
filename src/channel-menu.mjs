@@ -7,11 +7,11 @@ export class ChannelMenu {
   });
   document.addEventListener('pointerdown',e=>{if(this.element&&!this.element.contains(e.target))this.close();});document.addEventListener('scroll',e=>{if(!this.element||this.element.contains(e.target))return;const anchor=this.anchor?.isConnected?this.anchor:[...document.querySelectorAll('[data-chat-select]')].find(row=>row.dataset.chatSelect===this.id);if(e.target===document||e.target.contains?.(anchor)){const rect=anchor?.getBoundingClientRect();if(!rect||!this.anchorRect||Math.abs(rect.top-this.anchorRect.top)>.5||Math.abs(rect.left-this.anchorRect.left)>.5)this.close();}},true);window.addEventListener('blur',()=>this.close());
  }
- pins(){try{const items=JSON.parse(localStorage.getItem('umbra-channel-pins:'+this.options.key())||'[]');return Array.isArray(items)?items.filter(id=>typeof id==='string').slice(0,100):[];}catch{return [];}}
+ pins(){try{const items=JSON.parse(localStorage.getItem('hex-channel-pins:'+this.options.key())||'[]');return Array.isArray(items)?items.filter(id=>typeof id==='string').slice(0,100):[];}catch{return [];}}
  isPinned(id){return this.pins().includes(id);}
  ordered(channels){return this.order.ordered(channels,this.pins());}
  move(id,target,after){this.order.move(this.options.channels(),id,target,after);this.options.changed();}
- togglePin(id){const pins=this.pins(),next=pins.includes(id)?pins.filter(value=>value!==id):[id,...pins];localStorage.setItem('umbra-channel-pins:'+this.options.key(),JSON.stringify(next.slice(0,100)));this.options.changed();}
+ togglePin(id){const pins=this.pins(),next=pins.includes(id)?pins.filter(value=>value!==id):[id,...pins];localStorage.setItem('hex-channel-pins:'+this.options.key(),JSON.stringify(next.slice(0,100)));this.options.changed();}
  reconcile(){if(!this.element)return;const c=this.options.channels().find(c=>c.id===this.id);if(!c||JSON.stringify([c.name,c.canEdit,c.canDuplicate,c.canDelete])!==this.signature)this.close();}
  close(restore=false){const anchor=this.anchor?.isConnected?this.anchor:[...document.querySelectorAll('[data-chat-select]')].find(row=>row.dataset.chatSelect===this.id);this.element?.remove();this.element=null;if(restore)anchor?.focus();this.anchor=null;this.anchorRect=null;this.id=null;}
  open(id,x,y,anchor){this.options.beforeOpen?.();this.close();const c=this.options.channels().find(channel=>channel.id===id);if(!c)return;this.anchor=anchor;this.anchorRect=anchor?.getBoundingClientRect();this.id=id;this.signature=JSON.stringify([c.name,c.canEdit,c.canDuplicate,c.canDelete]);const menu=document.createElement('div');menu.className='channel-context-menu';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Options du salon '+c.name);

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {wave} from './signal.mjs';
-const root=path.resolve(import.meta.dirname,'..'),dir=await fs.mkdtemp(path.join(root,'artifacts/companion-ui-')),env={...process.env,UMBRA_DATA_DIR:dir,UMBRA_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
+const root=path.resolve(import.meta.dirname,'..'),dir=await fs.mkdtemp(path.join(root,'artifacts/companion-ui-')),env={...process.env,HEX_DATA_DIR:dir,HEX_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
 const wav=path.join(dir,'signal.wav');await fs.writeFile(wav,wave());
-const app=await electron.launch({...(process.env.UMBRA_TEST_EXE?{executablePath:process.env.UMBRA_TEST_EXE}:{}),args:[...(!process.env.UMBRA_TEST_EXE?[root]:[]),'--disable-gpu','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+wav],env}),page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+const app=await electron.launch({...(process.env.HEX_TEST_EXE?{executablePath:process.env.HEX_TEST_EXE}:{}),args:[...(!process.env.HEX_TEST_EXE?[root]:[]),'--disable-gpu','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+wav],env}),page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.locator('#auth-form').waitFor();await page.locator('#auth-name').fill('CompanionTest');await page.locator('#auth-password').fill('test-only-password');await page.locator('#auth-form [type=submit]').click();await page.locator('#tour-skip').click();await dismissStartup(page);
  await page.locator('[data-action=create]').click();await page.locator('[name=name]').fill('LOGI');await page.locator('[data-role-select]').first().selectOption('Pilote');await page.locator('#add-slot').click();await page.locator('[data-role-select]').nth(1).selectOption('Builders');await page.locator('[data-squad-icon=box]').click();await page.locator('[data-squad-color="#6486ae"]').click();await page.locator('[name=saveTemplate]').check();await page.locator('#dialog-form [type=submit]').click();await page.locator('#modal').waitFor({state:'hidden'});

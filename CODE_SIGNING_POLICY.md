@@ -20,7 +20,7 @@ Enable multi-factor authentication on GitHub and SignPath. Protect the main bran
 
 ## Scope and build origin
 
-Sign only UMBRA-owned executables built from the public repository on GitHub-hosted Windows runners. The custom signing hook sends the app executable, NSIS uninstaller and final installer separately while packaging, so the installer includes the already signed app and uninstaller. Third-party executables must not be re-signed under the Foundation’s identity.
+Sign only HEXAGONE-owned executables built from the public repository on GitHub-hosted Windows runners. The custom signing hook sends the app executable, NSIS uninstaller and final installer separately while packaging, so the installer includes the already signed app and uninstaller. Third-party executables must not be re-signed under the Foundation’s identity.
 
 The pipeline uses the official SignPath action pinned to a commit. Before each signing request, its input file is uploaded as a GitHub Actions artifact. The connector is responsible for verifying that origin. Local builds cannot claim this provenance.
 

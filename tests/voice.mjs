@@ -21,8 +21,8 @@ let base=remoteBase,joinCode=process.env.UMBRA_VOICE_TEST_CODE||'test-invite';
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,message,timeout=18000){const end=Date.now()+timeout;let last;while(Date.now()<end){try{if(await fn())return;}catch(e){last=e;}await pause(180);}throw new Error(message+(last?' / '+last.message:''));}
 async function client(name){
- const env={...process.env,UMBRA_DATA_DIR:path.join(dir,name),UMBRA_SERVER_URL:base};delete env.ELECTRON_RUN_AS_NODE;delete env.UMBRA_OFFLINE;
- const app=await electron.launch({...(process.env.UMBRA_TEST_EXE?{executablePath:process.env.UMBRA_TEST_EXE}:{}),args:[...(!process.env.UMBRA_TEST_EXE?[root]:[]),'--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+wav],env});apps.push(app);
+ const env={...process.env,HEX_DATA_DIR:path.join(dir,name),HEX_SERVER_URL:base};delete env.ELECTRON_RUN_AS_NODE;delete env.HEX_OFFLINE;
+ const app=await electron.launch({...(process.env.HEX_TEST_EXE?{executablePath:process.env.HEX_TEST_EXE}:{}),args:[...(!process.env.HEX_TEST_EXE?[root]:[]),'--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+wav],env});apps.push(app);
  const page=await app.firstWindow();pages.push(page);app.process().stderr?.on('data',b=>fs.appendFile(path.join(dir,name+'-electron.log'),b).catch(()=>{}));page.on('console',msg=>{if(['error','warning'].includes(msg.type()))fs.appendFile(path.join(dir,name+'-browser.log'),msg.text().replace(/access_token=[^& ]+/g,'access_token=REDACTED')+'\n').catch(()=>{});});page.on('pageerror',e=>errors.push(name+': '+e.message));await page.locator('#auth-form').waitFor();await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].hide());
  if(await page.getByRole('heading',{name:'Se connecter'}).count())await page.locator('[data-action=auth-mode]').click();
  await page.locator('#auth-name').fill(name);await page.locator('#auth-password').fill('voice-test-password');await page.locator('[name=joinCode]').fill(joinCode);await page.locator('#auth-form [type=submit]').click();
@@ -56,7 +56,7 @@ try{
  if(!base){console.log('Démarrage moteurs locaux.');
   const key='testkey',secret=randomBytes(32).toString('hex');const yaml=path.join(dir,'livekit.yaml');
   await fs.writeFile(yaml,`port: 19880\nbind_addresses: ["127.0.0.1"]\nrtc:\n  tcp_port: 19881\n  udp_port: 19882\n  node_ip: 127.0.0.1\n  use_external_ip: false\n  enable_loopback_candidate: true\nkeys:\n  ${key}: ${secret}\n`);
-  engine=spawn(process.env.UMBRA_LIVEKIT_EXE||path.join(root,'runtime/livekit-server.exe'),['--config',yaml],{windowsHide:true,stdio:['ignore','pipe','pipe']});let logs='';const log=b=>{logs+=b;fs.appendFile(path.join(dir,'livekit.log'),b).catch(()=>{});};engine.stdout.on('data',log);engine.stderr.on('data',log);
+  engine=spawn(process.env.HEX_LIVEKIT_EXE||path.join(root,'runtime/livekit-server.exe'),['--config',yaml],{windowsHide:true,stdio:['ignore','pipe','pipe']});let logs='';const log=b=>{logs+=b;fs.appendFile(path.join(dir,'livekit.log'),b).catch(()=>{});};engine.stdout.on('data',log);engine.stderr.on('data',log);
   const rtc=new RoomServiceClient('http://127.0.0.1:19880',key,secret);
   await until(async()=>{await rtc.listRooms();return true;},'Démarrage LiveKit');
   api=await startApi({dataDir:path.join(dir,'server'),port:0,bind:'127.0.0.1',joinCode,apiKey:key,apiSecret:secret,livekitUrl:'http://127.0.0.1:19880',publicVoiceUrl:'ws://127.0.0.1:19880',namespace:'acceptance'});
@@ -133,7 +133,7 @@ try{
  for(const [button,domButton]of [[3,1],[4,3],[5,4]]){
   await a.page.locator('[data-nav=settings]').click();await a.page.locator('[data-action=settingsTab][data-tab=shortcuts]').click();await a.page.locator('[data-action=shortcut][data-kind=primary]').click();
   await a.page.locator('#shortcut-capture').dispatchEvent('mousedown',{button:domButton});await a.page.locator('#shortcut-capture').press('Enter');await a.page.locator('#modal').waitFor({state:'hidden'});
-  assert.equal(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('umbra-voice')).keys.primary),'Mouse'+button);
+  assert.equal(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('hex-voice')).keys.primary),'Mouse'+button);
   await a.page.locator('[data-nav=command]').click();await b.app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.show();w.focus();});
   try{
    assert.equal(await a.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFocused()),false);

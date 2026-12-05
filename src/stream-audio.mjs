@@ -6,7 +6,7 @@ export function streamAudio(value={}){
 export function streamGain(preferences,speaking=false){const p=streamAudio(preferences);return p.muted?0:p.volume/100*(speaking&&p.attenuation?1-p.strength/100:1);}
 export class StreamAudioPreferences{
  constructor(storage=globalThis.localStorage){this.storage=storage;this.scope=null;this.values=new Map();}
- load(scope){if(scope===this.scope)return false;this.scope=scope;this.values.clear();try{const saved=JSON.parse(this.storage.getItem('umbra-stream-audio:'+scope)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [id,value]of Object.entries(saved).slice(0,300))if(id&&id.length<=80&&value&&typeof value==='object')this.values.set(id,streamAudio(value));}catch{}return true;}
+ load(scope){if(scope===this.scope)return false;this.scope=scope;this.values.clear();try{const saved=JSON.parse(this.storage.getItem('hex-stream-audio:'+scope)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [id,value]of Object.entries(saved).slice(0,300))if(id&&id.length<=80&&value&&typeof value==='object')this.values.set(id,streamAudio(value));}catch{}return true;}
  get(id){return {...(this.values.get(id)||DEFAULT_STREAM_AUDIO)};}
- set(id,patch){if(typeof id!=='string'||!id||id.length>80)throw new Error('Partage invalide.');const next=streamAudio({...this.get(id),...patch});this.values.set(id,next);this.storage.setItem('umbra-stream-audio:'+this.scope,JSON.stringify(Object.fromEntries(this.values)));return {...next};}
+ set(id,patch){if(typeof id!=='string'||!id||id.length>80)throw new Error('Partage invalide.');const next=streamAudio({...this.get(id),...patch});this.values.set(id,next);this.storage.setItem('hex-stream-audio:'+this.scope,JSON.stringify(Object.fromEntries(this.values)));return {...next};}
 }

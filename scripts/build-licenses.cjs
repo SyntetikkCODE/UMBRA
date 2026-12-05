@@ -1,8 +1,9 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),destination=path.join(root,'licenses-dist');
 fs.mkdirSync(destination,{recursive:true});
+fs.rmSync(path.join(destination,require('../src/legacy-brand.cjs').legacy.license),{force:true});
 fs.cpSync(path.join(root,'licenses'),destination,{recursive:true});
-fs.copyFileSync(path.join(root,'LICENSE'),path.join(destination,'UMBRA-MIT.txt'));
+fs.copyFileSync(path.join(root,'LICENSE'),path.join(destination,'HEX-MIT.txt'));
 const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json')));
 const inventory=[];
 for(const [relative,meta]of Object.entries(lock.packages)){

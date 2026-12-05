@@ -1,24 +1,24 @@
 # SignPath Foundation application draft
 
-Status: submitted on 2026-10-16 at approximately 21:50 CEST, with a visible “Form submitted” confirmation. Acceptance is pending. The text below records the onboarding candidate; artwork review remains open as described below.
+Status: application declined because the project lacks public visibility. This document is an archived preparation draft, not an accepted application. No SignPath certificate is available.
 
-**Project:** UMBRA — Wardogs Companion
+**Project:** HEXAGONE — Wardogs Companion
 
 **Maintainer / GitHub:** SyntetikkCODE — https://github.com/SyntetikkCODE
 
 **Public repository:** https://github.com/SyntetikkCODE/UMBRA
 
-**Website / existing releases:** https://umbra.lotus-order.fr/
+**Website / existing releases:** https://hexagone.lotus-order.fr/
 
-**Purpose:** A free Windows Electron application for a French gaming community of more than 40 players. UMBRA manages squads, roles, operations, shared briefings, squad/leader voice communications through LiveKit and private text channels. Users create accounts on their community’s server. There are no demo player accounts and no voice recording.
+**Purpose:** A free Windows Electron application for a French gaming community of more than 40 players. HEXAGONE manages squads, roles, operations, shared briefings, squad/leader voice communications through LiveKit and private text channels. Users create accounts on their community’s server. There are no demo player accounts and no voice recording.
 
 **Current release:** 0.14.2, distributed as an unsigned NSIS x64 installer. The source candidate for onboarding is 0.14.3 and has not been deployed.
 
 **License:** Own application code: MIT. Dependencies retain their MIT, BSD, Apache, OFL and LGPL notices. Five class-role SVGs were manually redrawn from a game reference. The maintainer considers them usable but has no formal open-source license for the referenced artwork; this point needs clarification or replacement before asserting complete eligibility.
 
-**Signing scope:** UMBRA.exe, the generated NSIS uninstaller and the final NSIS installer. Do not sign upstream Electron/helper binaries under the Foundation identity. Product/version metadata are restricted in the proposed artifact configuration.
+**Signing scope:** HEXAGONE.exe, the generated NSIS uninstaller and the final NSIS installer. Do not sign upstream Electron/helper binaries under the Foundation identity. Product/version metadata are restricted in the proposed artifact configuration.
 
-**Build / provenance:** Public-source GitHub Actions on GitHub-hosted Windows runners, with a lockfile, tests, dependency notices and a self-contained installer build. Each executable is uploaded as a workflow artifact and submitted through the official SignPath GitHub connector/action during packaging. Returned signatures must be valid, timestamped and match the configured publisher and UMBRA metadata.
+**Build / provenance:** Public-source GitHub Actions on GitHub-hosted Windows runners, with a lockfile, tests, dependency notices and a self-contained installer build. Each executable is uploaded as a workflow artifact and submitted through the official SignPath GitHub connector/action during packaging. Returned signatures must be valid, timestamped and match the configured publisher and HEXAGONE metadata.
 
 **Roles:** SyntetikkCODE is currently the maintainer, reviewer and proposed release approver. Multi-factor authentication, branch protection and the final approver arrangement must be confirmed during onboarding.
 

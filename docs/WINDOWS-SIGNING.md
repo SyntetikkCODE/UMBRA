@@ -1,5 +1,15 @@
 # Signature Windows — état au 3 décembre 2026
 
+## Préparation HEXAGONE 0.23.1 — 5 décembre 2026
+
+Le composant audio est renommé `HEX.AudioCapture.exe`, avec le nom de produit HEXAGONE et la version du client dans ses métadonnées Windows. Ce renommage ne lui donne pas de signature Authenticode : aucun certificat reconnu n’a été obtenu.
+
+SourceForge propose l’hébergement et l’analyse antivirus, sans offre de signature identifiée pour ce projet. OSSign propose une signature gratuite pour certains projets open source, mais suspend actuellement les nouvelles candidatures. Un certificat créé localement ne devient pas automatiquement reconnu avec le temps.
+
+Le Microsoft Store reste une voie gratuite via un paquet **MSIX**, après validation. Le site et les serveurs restent utilisables ; le bouton de téléchargement pourra ouvrir la fiche Store ou utiliser son Web Installer. Le Store signe le paquet accepté ; cela ne signe pas rétroactivement l’installeur NSIS distribué aujourd’hui. La version Store utilisera les mises à jour du Store. Aucun compte Store, aucune soumission et aucun changement de canal de distribution n’ont été réalisés.
+
+Références : [SourceForge](https://sourceforge.net/create/), [OSSign](https://ossign.org/), [signature Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [liens et Web Installer](https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-use-store-web-installer-for-distribution).
+
 ## Constat sur HEXAGONE 0.23.0
 
 L’installeur, `HEXAGONE.exe` et le composant original `UMBRA.AudioCapture.exe` ne sont pas signés Authenticode. Plusieurs bibliothèques et modules natifs livrés avec l’app sont également non signés. La signature Ed25519 des mises à jour ne remplace pas une signature reconnue par Windows.

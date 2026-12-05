@@ -9,8 +9,8 @@ const require=createRequire(import.meta.url),{createCaptureSelection}=require('.
 const keys={primary:'F8',leaders:'F9',broadcast:'F10'};
 test('Media permission checks include Chromium generic checks but refuse other origins, frames and permissions',()=>{
  const {mediaPermissionCheck:check}=require('../src/media-permissions.cjs');
- for(const type of [undefined,'unknown','audio','video'])assert.equal(check(true,'media','umbra://app/',type),true);
- assert.equal(check(false,'media','umbra://app/','video'),false);assert.equal(check(true,'media','https://example.com','video'),false);assert.equal(check(true,'media','umbra://app.evil/','video'),false);assert.equal(check(true,'geolocation','umbra://app/',undefined),false);
+ for(const type of [undefined,'unknown','audio','video'])assert.equal(check(true,'media','hex://app/',type),true);
+ assert.equal(check(false,'media','hex://app/','video'),false);assert.equal(check(true,'media','https://example.com','video'),false);assert.equal(check(true,'media','hex://app.evil/','video'),false);assert.equal(check(true,'geolocation','hex://app/',undefined),false);
 });
 test('Custom shortcuts reject radio conflicts, duplicate keys, arbitrary actions and invalid native IDs',()=>{
  const b={id:'custom_one',action:'toggleMute',key:'Mouse4',label:'Souris 4'};
@@ -38,4 +38,4 @@ test('Diagnostic distinguishes offline, poor network, unavailable devices, local
 
 test('Desktop capture media permission needs a pending explicit choice',()=>{const {mediaPermissionRequest:allow}=require('../src/media-permissions.cjs');assert.equal(allow(true,'media',['video']),true);assert.equal(allow(true,'media',[]),false);assert.equal(allow(true,'media',[],true),true);assert.equal(allow(false,'media',[],true),false);assert.equal(allow(true,'display-capture',[],true),true);assert.equal(allow(true,'display-capture',[]),false);});
 
-test('Fullscreen is granted only to the trusted app, unrelated privileges stay denied',()=>{const {mediaPermissionRequest:request,mediaPermissionCheck:check}=require('../src/media-permissions.cjs');assert.equal(request(true,'fullscreen'),true);assert.equal(request(false,'fullscreen'),false);assert.equal(check(true,'fullscreen','umbra://app/'),true);assert.equal(check(true,'fullscreen','https://example.com'),false);assert.equal(check(false,'fullscreen','umbra://app/'),false);assert.equal(request(true,'geolocation'),false);});
+test('Fullscreen is granted only to the trusted app, unrelated privileges stay denied',()=>{const {mediaPermissionRequest:request,mediaPermissionCheck:check}=require('../src/media-permissions.cjs');assert.equal(request(true,'fullscreen'),true);assert.equal(request(false,'fullscreen'),false);assert.equal(check(true,'fullscreen','hex://app/'),true);assert.equal(check(true,'fullscreen','https://example.com'),false);assert.equal(check(false,'fullscreen','hex://app/'),false);assert.equal(request(true,'geolocation'),false);});

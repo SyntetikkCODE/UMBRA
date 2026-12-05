@@ -13,9 +13,9 @@ La candidature et la configuration XML sont des propositions. Elles ne prouvent 
 3. Activer la double authentification GitHub et créer une protection de main. Activer le signalement privé des vulnérabilités.
 4. Remplir la candidature officielle avec le texte de SIGNPATH-APPLICATION.md et ton email de contact. Ne pas cocher un engagement de licence tant que les ressources ne le respectent pas.
 5. Attendre la réponse de la fondation ; préciser que la même personne tient actuellement les rôles de mainteneur et d’approbateur.
-6. Après acceptation, installer leur GitHub App uniquement sur ce dépôt et configurer le projet `umbra`, la politique `release-signing` avec approbation humaine et l’artefact `umbra-pe-v1`. Valider avec SignPath l’usage du paramètre `version` dans les restrictions PE.
+6. Après acceptation, installer leur GitHub App uniquement sur ce dépôt et configurer le projet `hex`, la politique `release-signing` avec approbation humaine et l’artefact `hex-pe-v1`. Valider avec SignPath l’usage du paramètre `version` dans les restrictions PE.
 7. Créer l’environnement GitHub `signpath` avec approbateur et branche main seulement. Ajouter le secret `SIGNPATH_API_TOKEN`. Ajouter les variables `SIGNPATH_ORGANIZATION_ID` et `SIGNPATH_PUBLISHER` avec le CN exact du certificat, puis `SIGNPATH_READY=true` uniquement lorsque tout est opérationnel.
-8. Lancer manuellement Sign UMBRA with SignPath depuis main. Chaque demande attend l’approbation ; les trois exécutables sont signés avant leur intégration dans le conteneur suivant.
+8. Lancer manuellement Sign HEXAGONE with SignPath depuis main. Chaque demande attend l’approbation ; les trois exécutables sont signés avant leur intégration dans le conteneur suivant.
 9. Contrôler les signatures et télécharger les artefacts signés pour une recette locale d’installation/mise à jour. Conserver la clé Ed25519 de publication hors GitHub ; signer le manifeste final localement avant toute publication sur le site.
 
 Pour reproduire sans service de signature : `npm ci`, `npm run build:vendors`, `npm test`, `npm run test:ui`, `npm run dist:unsigned`. Pour la recette vocale locale, installer le moteur LiveKit de validation dans runtime, avec ses contrôles d’intégrité ; ne jamais faire ces tests sur les comptes de production.

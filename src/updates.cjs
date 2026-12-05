@@ -3,13 +3,15 @@ const path=require('node:path');
 const {NsisUpdater}=require('electron-updater');
 const {SignedUpdateProvider}=require('./signed-update-provider.cjs');
 const {verifyInstaller}=require('./update-verification.cjs');
-function updateFeed(value='https://hexagone.lotus-order.fr/umbra-updates/'){
+const {DEFAULT_UPDATE_URL,isInstalled:installedMarker,migrateEnvironment}=require('./legacy-brand.cjs');
+migrateEnvironment(process.env);
+function updateFeed(value=DEFAULT_UPDATE_URL){
  const url=new URL(value);
  if(url.username||url.password||url.search||url.hash||!(url.protocol==='https:'||url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw new Error('Adresse de mise à jour invalide.');
  return url.href.endsWith('/')?url.href:url.href+'/';
 }
-function createUpdates({app,changed=()=>{},beforeInstall=async()=>{},feed=process.env.UMBRA_UPDATE_FEED_URL,isInstalled,makeUpdater=options=>new NsisUpdater(options),verifyDownload=verifyInstaller,pollMs=60000}={}){
- const installed=isInstalled??(app.isPackaged&&fs.existsSync(path.join(path.dirname(process.execPath),'umbra-installed')));
+function createUpdates({app,changed=()=>{},beforeInstall=async()=>{},feed=process.env.HEX_UPDATE_FEED_URL,isInstalled,makeUpdater=options=>new NsisUpdater(options),verifyDownload=verifyInstaller,pollMs=60000}={}){
+ const installed=isInstalled??(app.isPackaged&&installedMarker(path.dirname(process.execPath)));
  let state={phase:installed?'checking':'portable',currentVersion:app.getVersion(),version:'',percent:0,startup:true,installed,message:''},updater=null,running=null,expected=null,readyResolve;
  let poll=null,stopped=false;
  const ready=new Promise(resolve=>readyResolve=resolve);

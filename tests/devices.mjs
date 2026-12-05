@@ -3,8 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const dir=await fs.mkdtemp(path.join(path.resolve('artifacts'),'hardware-'));
-const env={...process.env,UMBRA_DATA_DIR:dir,UMBRA_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
-const app=await electron.launch({...(process.env.UMBRA_TEST_EXE?{executablePath:process.env.UMBRA_TEST_EXE}:{}),args:process.env.UMBRA_TEST_EXE?[]:[path.resolve('.')],env});
+const env={...process.env,HEX_DATA_DIR:dir,HEX_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
+const app=await electron.launch({...(process.env.HEX_TEST_EXE?{executablePath:process.env.HEX_TEST_EXE}:{}),args:process.env.HEX_TEST_EXE?[]:[path.resolve('.')],env});
 try{
  const page=await app.firstWindow();await page.locator('#auth-form').waitFor();assert.ok((await page.locator('.auth-version').textContent()).includes('0.8.0'));
  const result=await page.evaluate(async()=>{

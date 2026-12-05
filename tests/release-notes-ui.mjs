@@ -5,8 +5,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import {RELEASE_NOTES} from '../src/release-notes.mjs';
-const root=path.resolve(import.meta.dirname,'..'),dir=await fs.mkdtemp(path.join(root,'artifacts/notes-ui-')),installedVersion=JSON.parse(await fs.readFile(path.join(root,'package.json'))).version,env={...process.env,UMBRA_DATA_DIR:dir,UMBRA_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
-const exe=process.env.UMBRA_TEST_EXE,errors=[],app=await electron.launch({...(exe?{executablePath:exe}:{}),args:[...(!exe?[root]:[]),'--disable-gpu','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'],env});let server;
+const root=path.resolve(import.meta.dirname,'..'),dir=await fs.mkdtemp(path.join(root,'artifacts/notes-ui-')),installedVersion=JSON.parse(await fs.readFile(path.join(root,'package.json'))).version,env={...process.env,HEX_DATA_DIR:dir,HEX_OFFLINE:'1'};delete env.ELECTRON_RUN_AS_NODE;
+const exe=process.env.HEX_TEST_EXE,errors=[],app=await electron.launch({...(exe?{executablePath:exe}:{}),args:[...(!exe?[root]:[]),'--disable-gpu','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'],env});let server;
 try{
  const page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await page.locator('#auth-form').waitFor();await page.locator('#auth-name').fill('NotesReader');await page.locator('#auth-password').fill('notes-only-test-password');await page.locator('#auth-form [type=submit]').click();await page.locator('#tour-skip').click();await dismissStartup(page);
  const before=(await page.evaluate(()=>window.desktop.load())).state;

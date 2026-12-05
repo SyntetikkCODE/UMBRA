@@ -7,7 +7,7 @@ export function templateDefinition(value){
 }
 export class SquadTemplates{
  constructor(storage=localStorage){this.storage=storage;this.scope='';this.items=[];}
- load(scope){if(this.scope===scope)return;this.scope=scope;try{const values=JSON.parse(this.storage.getItem('umbra-templates:'+scope)||'[]');this.items=Array.isArray(values)?values.slice(0,30).flatMap(v=>{try{return [{id:String(v.id).slice(0,80),...templateDefinition(v)}];}catch{return [];}}):[];}catch{this.items=[];}}
- save(value,id){if(!id&&this.items.length>=30)throw new Error('30 modèles maximum.');const item={id:id||uid(),...templateDefinition(value)},items=id?this.items.map(t=>t.id===id?item:t):[...this.items,item];this.storage.setItem('umbra-templates:'+this.scope,JSON.stringify(items));this.items=items;return item;}
- remove(id){const items=this.items.filter(t=>t.id!==id);this.storage.setItem('umbra-templates:'+this.scope,JSON.stringify(items));this.items=items;}
+ load(scope){if(this.scope===scope)return;this.scope=scope;try{const values=JSON.parse(this.storage.getItem('hex-templates:'+scope)||'[]');this.items=Array.isArray(values)?values.slice(0,30).flatMap(v=>{try{return [{id:String(v.id).slice(0,80),...templateDefinition(v)}];}catch{return [];}}):[];}catch{this.items=[];}}
+ save(value,id){if(!id&&this.items.length>=30)throw new Error('30 modèles maximum.');const item={id:id||uid(),...templateDefinition(value)},items=id?this.items.map(t=>t.id===id?item:t):[...this.items,item];this.storage.setItem('hex-templates:'+this.scope,JSON.stringify(items));this.items=items;return item;}
+ remove(id){const items=this.items.filter(t=>t.id!==id);this.storage.setItem('hex-templates:'+this.scope,JSON.stringify(items));this.items=items;}
 }

@@ -1,6 +1,6 @@
 # Confidentialité
 
-UMBRA est un outil communautaire de communication. Le serveur par défaut est celui de la team ; son adresse peut être changée dans l’application. L’hébergeur de chaque serveur est responsable de ses données et de sa politique de conservation.
+HEXAGONE est un outil communautaire de communication. Le serveur par défaut est celui de la team ; son adresse peut être changée dans l’application. L’hébergeur de chaque serveur est responsable de ses données et de sa politique de conservation.
 
 ## Données et échanges
 

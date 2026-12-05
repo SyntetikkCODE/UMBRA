@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import {createRequire} from 'node:module';
+const {legacy}=createRequire(import.meta.url)('./legacy-brand.cjs');
 import { reduce, validateState, upgradeState } from './model.mjs';
 
 const derive = promisify(scrypt);
@@ -13,10 +15,12 @@ function validName(name) {
 }
 
 export class Accounts {
-  constructor(directory) { this.file = path.join(directory, 'umbra-v2.json'); this.db = null; this.userId = null; this.queue = Promise.resolve(); this.attempts = 0; this.retryAt = 0; this.loginLimits = new Map(); }
+  constructor(directory) { this.file = path.join(directory, 'hex-accounts.json'); this.db = null; this.userId = null; this.queue = Promise.resolve(); this.attempts = 0; this.retryAt = 0; this.loginLimits = new Map(); }
   async open() {
     try {
-      this.db = JSON.parse(await fs.readFile(this.file, 'utf8'));
+      let bytes,migrated=false;
+      try{bytes=await fs.readFile(this.file,'utf8');}catch(error){if(error.code!=='ENOENT')throw error;bytes=await fs.readFile(path.join(path.dirname(this.file),legacy.accounts),'utf8');migrated=true;}
+      this.db = JSON.parse(bytes);
       if (this.db.version !== 2 || !Array.isArray(this.db.accounts)) throw new Error('Format incorrect');
       const ids = new Set(), names = new Set();
       for (const a of this.db.accounts) {
@@ -30,6 +34,7 @@ export class Accounts {
         validateState(this.db.state);
         if (this.db.state.demo || this.db.state.players.length !== ids.size || this.db.state.players.some(p => !ids.has(p.id) || p.name !== this.db.accounts.find(a=>a.id===p.id).name)) throw new Error('Effectifs invalides');
       } else if (this.db.state !== null) throw new Error('État invalide');
+      if(migrated)await this.commit(this.db);
     } catch (e) {
       if (e.code === 'ENOENT') this.db = { version: 2, accounts: [], state: null };
       else throw new Error('Les données locales sont illisibles. Le fichier a été conservé ; aucune donnée n’a été remplacée.');

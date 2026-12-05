@@ -3,8 +3,8 @@
   "forceCodeSigning": true,
   "extraResources": [
     {
-      "from": "native/bin/UMBRA.AudioCapture.exe",
-      "to": "UMBRA.AudioCapture.exe"
+      "from": "native/bin/HEX.AudioCapture.exe",
+      "to": "HEX.AudioCapture.exe"
     }
   ]
 }

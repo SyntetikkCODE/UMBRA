@@ -6,7 +6,7 @@ async function scan(dir){for(const entry of await fs.readdir(dir,{withFileTypes:
  if(excluded.has(entry.name))continue;const file=path.join(dir,entry.name),relative=path.relative(root,file).replaceAll('\\','/');
  if(entry.isDirectory()){await scan(file);continue;}
  if(entry.isSymbolicLink()){violations.push(relative+': symbolic link');continue;}
- if(entry.name.startsWith('.env')||/\.(pfx|p12|key|db|log)$/i.test(entry.name)||/^(connection|remembered-sessions|umbra-v2|accounts|config)\.json$/i.test(entry.name)||entry.name==='wardogs-reference.png'||entry.name.endsWith('.pem')&&relative!=='assets/update-public-key.pem')violations.push(relative+': excluded private/local file');
+ if(entry.name.startsWith('.env')||/\.(pfx|p12|key|db|log)$/i.test(entry.name)||/^(connection|remembered-sessions|hex-accounts|umbra-v2|accounts|config)\.json$/i.test(entry.name)||entry.name==='wardogs-reference.png'||entry.name.endsWith('.pem')&&relative!=='assets/update-public-key.pem')violations.push(relative+': excluded private/local file');
  if(!/\.(mjs|cjs|js|json|md|txt|yml|yaml|html|ps1|nsh)$/.test(entry.name)&&entry.name!=='LICENSE')continue;
  const text=await fs.readFile(file,'utf8');
  // Never print the matched value; reports contain paths and rule names only.

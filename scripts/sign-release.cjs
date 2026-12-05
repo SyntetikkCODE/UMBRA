@@ -1,6 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {legacy,migrateEnvironment}=require('../src/legacy-brand.cjs');
+migrateEnvironment(process.env);
 const folder=path.resolve(process.argv[2]||'../installer');
-const keyFile=process.env.UMBRA_RELEASE_SIGN_KEY||path.join(process.env.USERPROFILE,'.umbra-release/update-signing-key.pem');
+const newKey=path.join(process.env.USERPROFILE,'.hex-release/update-signing-key.pem');
+const keyFile=process.env.HEX_RELEASE_SIGN_KEY||(fs.existsSync(newKey)?newKey:path.join(process.env.USERPROFILE,legacy.releaseDirectory,'update-signing-key.pem'));
 const key=crypto.createPrivateKey(fs.readFileSync(keyFile));
 const publicKey=fs.readFileSync(path.join(__dirname,'../assets/update-public-key.pem'));
 const bytes=fs.readFileSync(path.join(folder,'latest.yml')),signature=crypto.sign(null,bytes,key);

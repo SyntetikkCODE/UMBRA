@@ -10,7 +10,7 @@ export class StreamMenu{
  close(restore=false){const anchor=this.anchor;this.element?.remove();this.element=null;this.anchor=null;if(restore&&anchor?.isConnected)anchor.focus();}
  reconcile(){if(this.element&&!this.anchor?.isConnected)this.close();}
  open({item,tile,voice,x,y,pip,fullscreen,run}){
-  this.close();document.dispatchEvent(new Event('umbra:stream-menu'));this.anchor=tile;
+  this.close();document.dispatchEvent(new Event('hex:stream-menu'));this.anchor=tile;
   const menu=document.createElement('div'),screen=item.source==='screen_share',available=screen&&!item.local&&voice.streamHasAudio(item.participantId);
   menu.className='stream-context-menu';menu.dataset.streamMenu='';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options du partage de '+item.name);
   const pref=voice.streamAudio(item.participantId);

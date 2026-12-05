@@ -4,7 +4,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="umbra-signable.exe" product-name="UMBRA" product-version="${version}">
+    <pe-file path="hex-signable.exe" product-name="HEXAGONE" product-version="${version}">
       <authenticode-sign hash-algorithm="sha256" />
     </pe-file>
   </zip-file>

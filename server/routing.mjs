@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {membership,operationForSquad,leaderAccess} from '../src/model.mjs';
-export function voiceChannels(state,userId,{visitSquadId=null,visitLobby=false,forcedDestinations=new Map(),primaryEpochs=new Map(),namespace='umbra',epoch=''}={}) {
+export function voiceChannels(state,userId,{visitSquadId=null,visitLobby=false,forcedDestinations=new Map(),primaryEpochs=new Map(),namespace='hex',epoch=''}={}) {
  const player=state.players.find(p=>p.id===userId);if(!player)throw new Error('Compte introuvable.');
  const admins=state.players.filter(p=>p.admin).map(p=>p.id);
  const make=(kind,base,label,allowed,publish=true)=>({kind,label,canPublish:publish,room:namespace+'-'+base+'-'+createHash('sha256').update(epoch+'|'+(primaryEpochs.get(base)||0)+'|'+[...new Set(allowed)].sort().join('|')).digest('hex').slice(0,14)});

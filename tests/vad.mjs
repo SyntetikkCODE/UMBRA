@@ -15,8 +15,8 @@ const wav=Buffer.alloc(44+48000*12*2);wav.write('RIFF');wav.writeUInt32LE(wav.le
 for(let i=0;i<48000*12;i++)wav.writeInt16LE(Math.round(Math.sin(i/48000*440*Math.PI*2)*400),44+i*2);
 const signal=path.join(dir,'quiet.wav');await fs.writeFile(signal,wav);
 async function client(name){
- const env={...process.env,UMBRA_DATA_DIR:path.join(dir,name),UMBRA_SERVER_URL:'http://127.0.0.1:'+api.port};delete env.ELECTRON_RUN_AS_NODE;delete env.UMBRA_OFFLINE;
- const executablePath=process.env.UMBRA_TEST_EXE;
+ const env={...process.env,HEX_DATA_DIR:path.join(dir,name),HEX_SERVER_URL:'http://127.0.0.1:'+api.port};delete env.ELECTRON_RUN_AS_NODE;delete env.HEX_OFFLINE;
+ const executablePath=process.env.HEX_TEST_EXE;
  const app=await electron.launch({...(executablePath?{executablePath}:{}),args:[...(!executablePath?[root]:[]),'--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+signal],env});apps.push(app);
  const page=await app.firstWindow();await page.locator('#auth-form').waitFor();await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].hide());
  if(await page.getByRole('heading',{name:'Se connecter'}).count())await page.locator('[data-action=auth-mode]').click();

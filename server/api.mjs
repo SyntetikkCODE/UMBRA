@@ -16,7 +16,7 @@ export async function startApi(config) {
  const accounts=new Accounts(config.dataDir);await accounts.open();
  const chat=new ChatStore(config.dataDir);await chat.open();
  const rtc=new RoomServiceClient(config.livekitUrl,config.apiKey,config.apiSecret);
- const epoch=randomBytes(8).toString('hex'),namespace=config.namespace||'umbra';
+ const epoch=randomBytes(8).toString('hex'),namespace=config.namespace||'hex';
  const sessions=new Sessions(config.dataDir);await sessions.open(id=>accounts.db.accounts.some(a=>a.id===id));
  const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map();
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;

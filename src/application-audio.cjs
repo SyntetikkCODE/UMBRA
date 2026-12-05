@@ -13,7 +13,7 @@ function createApplicationAudio({executable,send,platform=process.platform,build
     const child=launch(executable,[handle],{windowsHide:true,stdio:['pipe','pipe','pipe']}),entry={child,id,reject,ready:false,pending:Buffer.alloc(0)};active=entry;
     const fail=()=>{if(active!==entry)return;const ready=entry.ready;stop(id);if(ready)send({type:'ended',sessionId:id,error:message});};
     entry.timer=setTimeout(fail,10000);entry.timer.unref();child.on('error',fail);child.on('exit',fail);child.stdin.on('error',()=>{});child.stderr.on('data',()=>{});
-    child.stdout.on('data',chunk=>{if(active!==entry)return;entry.pending=Buffer.concat([entry.pending,chunk]);if(!entry.ready){if(entry.pending.length<16)return;const b=entry.pending;if(b.subarray(0,8).toString()!=='UMBRAPCM'||b.readUInt32LE(8)!==48000||b.readUInt16LE(12)!==2||b.readUInt16LE(14)!==16){fail();return;}entry.pending=b.subarray(16);entry.ready=true;clearTimeout(entry.timer);resolve({sessionId:id,rate:48000,channels:2});}
+    child.stdout.on('data',chunk=>{if(active!==entry)return;entry.pending=Buffer.concat([entry.pending,chunk]);if(!entry.ready){if(entry.pending.length<16)return;const b=entry.pending;if(b.subarray(0,8).toString()!=='HEXAGPCM'||b.readUInt32LE(8)!==48000||b.readUInt16LE(12)!==2||b.readUInt16LE(14)!==16){fail();return;}entry.pending=b.subarray(16);entry.ready=true;clearTimeout(entry.timer);resolve({sessionId:id,rate:48000,channels:2});}
      const count=entry.pending.length-entry.pending.length%4;if(count){const data=new Uint8Array(entry.pending.subarray(0,count));entry.pending=entry.pending.subarray(count);try{if(send({type:'pcm',sessionId:id,data})===false)stop(id);}catch{stop(id);}}
     });
    });

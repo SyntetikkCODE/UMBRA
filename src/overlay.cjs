@@ -12,7 +12,7 @@ function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,c
  function clamp(bounds,area){return {...bounds,x:Math.round(Math.max(area.x,Math.min(bounds.x,area.x+area.width-bounds.width))),y:Math.round(Math.max(area.y,Math.min(bounds.y,area.y+area.height-bounds.height)))};}
  function displays(){return screen.getAllDisplays().map((d,i)=>({id:d.id,label:d.label||'Écran '+(i+1),primary:d.id===screen.getPrimaryDisplay().id}));}
  function display(){
-  if(env.UMBRA_TEST_DISPLAY==='right'&&env.UMBRA_DATA_DIR){const p=require('./test-window.cjs').testWindowPlacement(screen,env);return screen.getDisplayNearestPoint({x:p.x,y:p.y});}
+  if(env.HEX_TEST_DISPLAY==='right'&&env.HEX_DATA_DIR){const p=require('./test-window.cjs').testWindowPlacement(screen,env);return screen.getDisplayNearestPoint({x:p.x,y:p.y});}
   return screen.getAllDisplays().find(d=>d.id===settings.displayId)||screen.getPrimaryDisplay();
  }
  function ensureWindow(){
@@ -22,7 +22,7 @@ function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,c
   interactiveState=false;keepWindowRendering(window);
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',e=>e.preventDefault());
   window.webContents.once('did-finish-load',()=>{loaded=true;window.webContents.send('voice-overlay:profiles',profiles);render();});
-  window.on('closed',()=>{window=null;loaded=false;});window.loadURL('umbra://app/overlay.html');
+  window.on('closed',()=>{window=null;loaded=false;});window.loadURL('hex://app/overlay.html');
  }
  function render(){
   const visible=!closed&&(placement||previewing||settings.enabled&&payload.connected);
@@ -38,10 +38,10 @@ function createVoiceOverlay({BrowserWindow,screen,dataDir,root,env=process.env,c
   async open(){try{settings=overlaySettings(JSON.parse(await fs.readFile(file,'utf8')));}catch{}return this.info();},
   info,
   configure(value){if(placement)throw new Error('Valide ou annule le placement en cours.');return save(overlaySettings(value));},
-  owns(event){return !!window&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&event.senderFrame.url==='umbra://app/overlay.html';},
+  owns(event){return !!window&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&event.senderFrame.url==='hex://app/overlay.html';},
   beginPlacement(){if(placement)return info();clearTimeout(previewTimer);previewing=false;ensureWindow();const area=display().workArea,groups=new Set(payload.speakers.filter(p=>p.groupId!=='primary').map(p=>p.groupId)).size,normal=overlayBounds(area,settings.corner,payload.speakers.length,payload.extra,groups,settings.position);placement={original:normal,initial:clamp({...normal,height:Math.min(normal.height+84,area.height)},area)};window.setBounds(placement.initial,false);render();changed(info());return info();},
   dragStart(){if(placement&&window)drag={cursor:{...screen.getCursorScreenPoint()},bounds:window.getBounds()};},
-  dragMove(){if(!placement||!drag||!window)return;const cursor=screen.getCursorScreenPoint(),d=env.UMBRA_TEST_DISPLAY==='right'&&env.UMBRA_DATA_DIR?display():screen.getDisplayNearestPoint(cursor);window.setBounds(clamp({...drag.bounds,x:drag.bounds.x+cursor.x-drag.cursor.x,y:drag.bounds.y+cursor.y-drag.cursor.y},d.workArea),false);},
+  dragMove(){if(!placement||!drag||!window)return;const cursor=screen.getCursorScreenPoint(),d=env.HEX_TEST_DISPLAY==='right'&&env.HEX_DATA_DIR?display():screen.getDisplayNearestPoint(cursor);window.setBounds(clamp({...drag.bounds,x:drag.bounds.x+cursor.x-drag.cursor.x,y:drag.bounds.y+cursor.y-drag.cursor.y},d.workArea),false);},
   dragEnd(){drag=null;},
   async finishPlacement(commit){if(!placement)return info();const bounds=window.getBounds(),moved=bounds.x!==placement.initial.x||bounds.y!==placement.initial.y,point=moved?bounds:placement.original,d=screen.getDisplayMatching(point),next=overlaySettings({...settings,displayId:d.id,position:{x:Math.max(0,point.x-d.workArea.x),y:Math.max(0,point.y-d.workArea.y)}});if(commit)await save(next);placement=null;drag=null;render();const value=info();changed(value);return value;},
   update(value){payload=overlayPayload(value);render();},

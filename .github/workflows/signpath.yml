@@ -1,4 +1,4 @@
-name: Sign UMBRA with SignPath
+name: Sign HEX with SignPath
 on:
   workflow_dispatch:
 permissions:
@@ -50,7 +50,7 @@ jobs:
           ./build/verify-authenticode.ps1 -FilePath "./dist/HEXAGONE-Setup-$version-win64.exe" -ExpectedPublisher $env:SIGNPATH_PUBLISHER -ExpectedVersion $version
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: umbra-signed-awaiting-publication
+          name: hex-signed-awaiting-publication
           path: |
             dist/HEXAGONE-Setup-*-win64.exe
             dist/HEXAGONE-Setup-*-win64.exe.blockmap

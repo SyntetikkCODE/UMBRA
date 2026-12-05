@@ -11,15 +11,15 @@ import {startApi} from '../server/api.mjs';
 const root=path.resolve(import.meta.dirname,'..'),dir=await fs.mkdtemp(path.join(root,'artifacts/voice-connection-'));
 const key='diagnostic',secret=randomBytes(32).toString('hex'),config=path.join(dir,'livekit.yaml');
 await fs.writeFile(config,`port: 19890\nbind_addresses: ["127.0.0.1"]\nrtc:\n  tcp_port: 19891\n  udp_port: 19892\n  node_ip: 127.0.0.1\n  use_external_ip: false\n  enable_loopback_candidate: true\nkeys:\n  ${key}: ${secret}\n`);
-const engine=spawn(process.env.UMBRA_LIVEKIT_EXE||path.resolve('../umbra/runtime/livekit-server.exe'),['--config',config],{windowsHide:true,stdio:'ignore'});
+const engine=spawn(process.env.HEX_LIVEKIT_EXE||path.resolve('../umbra/runtime/livekit-server.exe'),['--config',config],{windowsHide:true,stdio:'ignore'});
 let api,app;const pause=ms=>new Promise(r=>setTimeout(r,ms));
 try{
  const rtc=new RoomServiceClient('http://127.0.0.1:19890',key,secret);
  for(let i=0;;i++){try{await rtc.listRooms();break;}catch(e){if(i>30)throw e;await pause(100);}}
  api=await startApi({dataDir:path.join(dir,'server'),port:0,bind:'127.0.0.1',joinCode:'diagnostic',apiKey:key,apiSecret:secret,livekitUrl:'http://127.0.0.1:19890',publicVoiceUrl:'ws://127.0.0.1:19890'});
  const profile=path.join(dir,'profile');await fs.mkdir(profile);await fs.writeFile(path.join(profile,'connection.json'),JSON.stringify({url:'http://127.0.0.1:'+api.port,audioPreferences:{mic:'obsolete-input',output:'obsolete-output'}}));
- const env={...process.env,UMBRA_DATA_DIR:profile,UMBRA_TEST_DISPLAY:'right',UMBRA_SERVER_URL:'http://127.0.0.1:'+api.port};delete env.ELECTRON_RUN_AS_NODE;delete env.UMBRA_OFFLINE;
- const executablePath=process.env.UMBRA_TEST_EXE;app=await electron.launch({...(executablePath?{executablePath}:{}),args:[...(!executablePath?[root]:[]),'--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'],env});
+ const env={...process.env,HEX_DATA_DIR:profile,HEX_TEST_DISPLAY:'right',HEX_SERVER_URL:'http://127.0.0.1:'+api.port};delete env.ELECTRON_RUN_AS_NODE;delete env.HEX_OFFLINE;
+ const executablePath=process.env.HEX_TEST_EXE;app=await electron.launch({...(executablePath?{executablePath}:{}),args:[...(!executablePath?[root]:[]),'--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'],env});
  const page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const placement=await app.evaluate(({BrowserWindow,screen})=>{const bounds=BrowserWindow.getAllWindows()[0].getBounds(),primary=screen.getPrimaryDisplay().id,display=screen.getDisplayMatching(bounds);return {right:display.id!==primary&&display.bounds.x>0};});assert.equal(placement.right,true);
  await page.locator('#auth-name').fill('VoiceDiagnostic');await page.locator('#auth-password').fill('diagnostic-password');await page.locator('[name=joinCode]').fill('diagnostic');await page.locator('#auth-form [type=submit]').click();await page.locator('#tour-skip').click();await dismissStartup(page);
