@@ -17,6 +17,7 @@
 - Composant audio Windows construit : démarrage réel contre une fenêtre isolée, validation de l’en-tête HEXAGPCM, format 48 kHz stéréo. Métadonnées Windows HEXAGONE / HEX Audio Capture / 0.23.1.0.
 - `node verify-release.cjs` : 146 sources/ressources conformes à l’archive construite. Aucun nom de fichier contenant l’ancienne marque dans l’installeur décompressé ni dans `app.asar`.
 - Caméra, plein écran, lecteur réduit, raccourcis personnalisés et partage natif entre deux clients : contrôle sur écran droit, fenêtres et signaux de test isolés.
+- Recette média complète sur le client construit : `MEDIA ACCEPTANCE PASS`, environ 30 images/s en local, son stéréo isolé du second programme, quatre qualités vidéo, partages simultanés et arrêt des captures au changement de salon. Les essais initiaux ont corrigé deux attentes du banc de test : attendre le rendu après ajout d’un raccourci et utiliser le nouveau nom de sa fenêtre de capture.
 
 ## Distribution et signature
 
@@ -27,3 +28,10 @@ SHA-256 : `2a1f42e8e16f85abc3ff1a27f7c01f5df495afe129a3ad11b0587b3964cfb12a`.
 La signature Ed25519 du manifeste de mise à jour est conservée. L’installeur et le composant audio ne sont **pas signés Authenticode**. Aucun certificat auto-signé n’a été installé et aucune protection Windows n’a été modifiée. Aucune soumission Store n’a été effectuée.
 
 Les nouvelles routes Nginx utilisent les services existants. L’API et LiveKit ne nécessitent aucun redémarrage pour cette livraison cliente.
+
+## Publication vérifiée
+
+- Site et flux de mise à jour activés en 0.23.1 le 5 décembre 2026 ; 39 entrées de patchnotes.
+- Manifeste signé et installeur accessibles sans redirection sur `/updates/` et les anciens chemins `/umbra-updates/`, y compris l’ancien domaine.
+- API restée en 0.23.0, PID 3218364 inchangé. LiveKit PID 2053231 inchangé. Aucun redémarrage de ces services.
+- Sources publiées dans le commit `ecc1051`, copie privée synchronisée avec sauvegarde des sources précédentes ; configuration et données privées préservées.
