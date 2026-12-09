@@ -102,6 +102,7 @@ export class Accounts {
     }
     const next=reduce(current,action),db=structuredClone(this.db);
     db.state=next;
+    if(action.type==='deletePlayer')db.accounts=db.accounts.filter(a=>a.id!==action.playerId);
     if(action.type==='profile')db.accounts.find(a=>a.id===userId).name=next.players.find(p=>p.id===userId).name;
     await this.commit(db);return this.session(userId).state;
   }); }

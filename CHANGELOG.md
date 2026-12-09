@@ -4,6 +4,16 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.24.0 — Squads et briefing (2026-12-09)
+
+- Choix entre squad fixe, gérée par les admins, et squad temporaire à la création.
+- Les adjoints peuvent rassembler leur squad au briefing et la faire revenir.
+- Les admins peuvent rechercher et supprimer un compte depuis Réglages → Membres.
+- L’affectation des postes propose une recherche et trie les joueurs par ordre alphabétique.
+- Nouvelle icône pour le rôle Breacher.
+- Le champ du chat se vide après un envoi réussi et les salons s’ouvrent sur les derniers messages.
+- Les arrivées au briefing ne forcent plus la reconnexion des joueurs déjà présents.
+
 ## 0.23.1 — HEXAGONE jusque dans les fichiers (2026-12-05)
 
 - Les composants audio, sauvegardes et fichiers de l’app portent désormais le nom HEXAGONE ou HEX. Tes comptes et réglages sont conservés.

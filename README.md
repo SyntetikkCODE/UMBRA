@@ -6,7 +6,7 @@ Projet communautaire indépendant. Aucune affiliation ou validation par l’édi
 
 ## État de cette copie
 
-Client 0.23.1 : noms de composants et fichiers harmonisés avec HEXAGONE. API de production compatible 0.23.0.
+Client et API 0.24.0 : squads fixes/temporaires, gestion des comptes, recherche des joueurs, corrections du chat et des arrivées au briefing.
 
 La version 0.18.0 introduit HEXAGONE, le logo de la structure et les accents bleus et rouges. La version 0.23.1 renomme aussi les composants, les exports et le dossier de données. Les anciens comptes, sessions et réglages sont repris automatiquement. Les rares anciens identifiants conservés dans les modules `legacy-*` servent uniquement à cette migration.
 
@@ -92,4 +92,4 @@ La 0.16.0 ajoute aussi le signal de début de partage dans le vocal actuel, le d
 
 ## Préparation Microsoft Store
 
-La fabrication MSIX x64 et le mode de mise à jour Store sont préparés. Le paquet de prévisualisation est local, non signé et utilise une identité fictive : il ne doit pas être distribué. La version EXE 0.23.1 publiée reste inchangée. Voir [la procédure Microsoft Store](docs/MICROSOFT-STORE.md) pour créer le compte gratuit, réserver le nom et fournir les quatre valeurs Partner Center. `npm run dist:store:preview` vérifie la fabrication ; `npm run dist:store` exige l’identité réelle. Aucune soumission, inscription ou publication Store n’est automatisée.
+La fabrication MSIX x64 et le mode de mise à jour Store sont préparés. Le paquet de prévisualisation est local, non signé et utilise une identité fictive : il ne doit pas être distribué. La distribution EXE reste indépendante de cette préparation. Voir [la procédure Microsoft Store](docs/MICROSOFT-STORE.md) pour créer le compte gratuit, réserver le nom et fournir les quatre valeurs Partner Center. `npm run dist:store:preview` vérifie la fabrication ; `npm run dist:store` exige l’identité réelle. Aucune soumission, inscription ou publication Store n’est automatisée.

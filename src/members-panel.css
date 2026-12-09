@@ -6,3 +6,5 @@
 @media(min-width:1151px) and (max-width:1450px){.members-open .settings-layout{grid-template-columns:minmax(0,1fr)}.members-open .settings-nav{position:static;grid-template-columns:repeat(3,minmax(0,1fr))}.members-open .settings-nav button{justify-content:center}}
 
 
+
+.admin-members-search{margin-bottom:16px;max-width:440px}.admin-members-search input{min-width:0;width:100%}

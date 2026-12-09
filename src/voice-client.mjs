@@ -46,7 +46,7 @@ export class VoiceClient {
  notify(){this.changed();}
  reportStatus(){this.bridge.voiceStatus?.({connected:this.enabled&&this.rooms.get('primary')?.room.state==='connected',muted:this.effectiveMuted,deafened:this.deafened});}
  async connect(settings){this.enabled=true;this.ping.start();this.error='';try{await this.sync(settings);this.ping.sample();}catch(e){this.error=voiceError(e);await this.disconnect();throw e;}}
- sync(settings=this.settings){this.settings=audioSettings(settings);this.applyAudioSettings();const task=this.queue.catch(()=>{}).then(()=>this.reconcile());this.queue=task;return task;}
+ sync(settings=this.settings){this.settings=audioSettings(settings);this.applyAudioSettings();clearTimeout(this.recoveryTimer);this.syncPending=true;if(this.syncTask)return this.syncTask;this.syncTask=Promise.resolve().then(async()=>{try{do{this.syncPending=false;await this.reconcile();}while(this.syncPending&&this.enabled);}finally{this.syncTask=null;}});this.queue=this.syncTask;return this.syncTask;}
  async reconcile(attempt=0){
   if(!this.enabled)return;
   this.connecting=true;this.notify();
@@ -79,7 +79,7 @@ export class VoiceClient {
    for(const c of plan.channels){
     if(this.rooms.has(c.kind)){this.rooms.get(c.kind).channel=c;continue;}
     const room=new Room({adaptiveStream:false,dynacast:false,disconnectOnPageLeave:true,audioOutput:{deviceId:this.settings.output||''},publishDefaults:{audioPreset:AudioPresets.speech,dtx:true,red:true}});
-    const entry={room,channel:c,ready:false,track:null,elements:new Set(),received:new Map()};this.rooms.set(c.kind,entry);
+    const entry={room,channel:c,ready:false,published:false,track:null,elements:new Set(),received:new Map()};this.rooms.set(c.kind,entry);
     room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>{
      if(!this.enabled||this.rooms.get(c.kind)!==entry)return;
      if(track.kind===Track.Kind.Video){if(c.kind==='primary')this.addVisualTrack(track,publication,participant);return;}
@@ -100,7 +100,7 @@ export class VoiceClient {
     room.on(RoomEvent.Disconnected,()=>{if(c.kind==='primary'&&this.rooms.get(c.kind)===entry)this.stopVisualMedia().catch(()=>{});for(const received of entry.received.values()){received.graph.close();received.element.pause();received.element.srcObject=null;received.element.remove();received.attached.remove();}entry.received.clear();entry.elements.clear();if(this.enabled&&!entry.disposing){clearTimeout(entry.recoverTimer);entry.recoverTimer=setTimeout(()=>{if(this.enabled&&this.rooms.get(c.kind)===entry&&entry.room.state==='disconnected')this.sync(this.settings).catch(error=>{this.error=error.message;this.notify();});},250);}this.notify();});
     await room.connect(plan.url,c.token,{autoSubscribe:c.kind!=='primary'});entry.ready=true;if(c.kind==='primary')this.updateSubscriptions();
     if(!this.enabled){await room.disconnect();return;}
-    if(c.canPublish){entry.track=new LocalAudioTrack(this.graph.stream.getAudioTracks()[0].clone(),undefined,true);await entry.track.mute();await room.localParticipant.publishTrack(entry.track,{source:Track.Source.Microphone,audioPreset:AudioPresets.speech,dtx:true,red:true});}
+    if(c.canPublish){entry.track=new LocalAudioTrack(this.graph.stream.getAudioTracks()[0].clone(),undefined,true);await entry.track.mute();await room.localParticipant.publishTrack(entry.track,{source:Track.Source.Microphone,audioPreset:AudioPresets.speech,dtx:true,red:true});entry.published=true;}
    }
    if(!this.hooksStarted){await this.bridge.pttStart(this.shortcutKeys);this.hooksStarted=true;}
    await Promise.all([...this.rooms.values()].map(e=>e.room.switchActiveDevice('audiooutput',this.settings.output||'')));
@@ -109,15 +109,16 @@ export class VoiceClient {
    const destination=primaryDestination(this.rooms.get('primary')?.channel);
    if(destination!==this.lastDestination){const sound=this.lastDestination?'move':'join';this.lastDestination=destination;this.presenceInitialized=false;this.sounds.play(sound);}
    if(this.lastPresence)this.observePresence(this.lastPresence.users,this.lastPresence.selfId);
+   this.recoveryDelay=1000;
    }catch(e){
-    // A second squad joining a briefing can rotate its room while we connect.
-    // Fetch a fresh plan instead of leaving the user disconnected on that race.
-    await this.clearMedia();this.hooksStarted=false;await this.bridge.pttStop().catch(()=>{});
+    // Keep healthy channels and the microphone alive when a plan or another
+    // channel fails. Retry only the incomplete connection.
+    for(const [kind,entry]of this.rooms)if(!entry.ready||entry.room.state==='disconnected'||entry.channel.canPublish&&!entry.published){entry.disposing=true;clearTimeout(entry.recoverTimer);if(kind==='primary'){this.ping.set(null);await this.stopVisualMedia();}await entry.room.disconnect().catch(()=>{});this.rooms.delete(kind);}
     if(this.enabled&&attempt<2&&!['NotAllowedError','NotFoundError','OverconstrainedError'].includes(e.name)){
      this.error='Reconnexion au vocal…';this.notify();await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
      if(this.enabled)return await this.reconcile(attempt+1);return;
     }
-    this.error=voiceError(e);this.enabled=false;throw e;
+    this.error=voiceError(e);if(this.enabled&&!['NotAllowedError','NotFoundError','OverconstrainedError'].includes(e.name)){clearTimeout(this.recoveryTimer);const delay=this.recoveryDelay||1000;this.recoveryDelay=Math.min(delay*2,15000);this.recoveryTimer=setTimeout(()=>{if(this.enabled)this.sync(this.settings).catch(error=>{this.error=voiceError(error);this.notify();});},delay);}throw e;
    }
   finally{this.connecting=false;this.reportStatus();this.notify();}
  }
@@ -213,5 +214,5 @@ export class VoiceClient {
   this.rooms.clear();this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.graph?.stream.getTracks().forEach(t=>t.stop());this.graph=null;this.voiceDetected=false;
   if(this.audioContext)await this.audioContext.close().catch(()=>{});this.audioContext=null;this.transmitting=null;this.speaking=false;this.streamDucking=false;
  }
-  async disconnect(){this.ping.stop();const joined=!!this.lastDestination;this.enabled=false;this.reportStatus();this.hooksStarted=false;this.nativeHeld={};this.pointerHeld={};this.lastDestination=null;this.presenceInitialized=false;this.presencePeers.clear();this.sounds.stop();if(joined)await this.sounds.play('leave');await this.clearMedia();await this.bridge.pttStop().catch(()=>{});this.bridge.voiceActivity(false,'primary');await this.bridge.voiceDisconnect().catch(()=>{});this.connecting=false;this.notify();}
+  async disconnect(){clearTimeout(this.recoveryTimer);this.syncPending=false;this.ping.stop();const joined=!!this.lastDestination;this.enabled=false;this.reportStatus();this.hooksStarted=false;this.nativeHeld={};this.pointerHeld={};this.lastDestination=null;this.presenceInitialized=false;this.presencePeers.clear();this.sounds.stop();if(joined)await this.sounds.play('leave');await this.clearMedia();await this.bridge.pttStop().catch(()=>{});this.bridge.voiceActivity(false,'primary');await this.bridge.voiceDisconnect().catch(()=>{});this.connecting=false;this.notify();}
 }

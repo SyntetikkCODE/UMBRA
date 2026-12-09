@@ -3,6 +3,20 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.24.0",
+  "title": "Squads et briefing",
+  "date": "2026-12-09",
+  "changes": [
+    "Choix entre squad fixe, gérée par les admins, et squad temporaire à la création.",
+    "Les adjoints peuvent rassembler leur squad au briefing et la faire revenir.",
+    "Les admins peuvent rechercher et supprimer un compte depuis Réglages → Membres.",
+    "L’affectation des postes propose une recherche et trie les joueurs par ordre alphabétique.",
+    "Nouvelle icône pour le rôle Breacher.",
+    "Le champ du chat se vide après un envoi réussi et les salons s’ouvrent sur les derniers messages.",
+    "Les arrivées au briefing ne forcent plus la reconnexion des joueurs déjà présents."
+  ]
+},
+{
   "version": "0.23.1",
   "title": "HEXAGONE jusque dans les fichiers",
   "date": "2026-12-05",

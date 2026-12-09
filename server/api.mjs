@@ -10,6 +10,7 @@ import {MAX_MEDIA} from './chat-media.mjs';
 import {Sessions,sessionKey} from './sessions.mjs';
 import {voiceState} from '../src/voice-state.mjs';
 import {BriefingCleanup} from './briefing-cleanup.mjs';
+import {RoomAccess} from './room-access.mjs';
 
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export async function startApi(config) {
@@ -21,7 +22,8 @@ export async function startApi(config) {
  const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map();
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;
  const briefingCleanup=new BriefingCleanup(config.briefingEmptyGraceMs??10000);
- const allowed=id=>{const state=accounts.session(id).state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:state.players.find(p=>p.id===id)?.admin&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch});};
+ const roomAccess=new RoomAccess();
+ const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:state.players.find(p=>p.id===id)?.admin&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
  const snapshot=id=>{const session=accounts.session(id);return {...session,state:{...session.state,settings:{mic:'',squadVolume:85,leadersVolume:100,ducking:true}},revision,onlineIds:online(),voiceUsers:liveUsers,voiceStates:[...voiceStates].map(([userId,value])=>({userId,...value}))};};
@@ -31,7 +33,7 @@ export async function startApi(config) {
  const send=(ws,payload)=>{if(ws.readyState===1)ws.send(JSON.stringify(payload));};
  const broadcast=payload=>{for(const set of sockets.values())for(const ws of set)send(ws,payload);};
  const clearVoice=id=>{if(voiceStates.delete(id))broadcast({type:'voiceState',userId:id,...voiceState()});};
- const notify=()=>{revision++;for(const[id,set]of sockets)for(const ws of set)send(ws,{type:'state',...snapshot(id)});};
+ const notify=()=>{revision++;for(const[id,set]of sockets){if(!accounts.db.accounts.some(a=>a.id===id)){for(const ws of set)ws.close(4001,'account deleted');sockets.delete(id);continue;}for(const ws of set)send(ws,{type:'state',...snapshot(id)});}};
  const notifyChat=event=>{for(const[id,set]of sockets){if(event.channelId&&!chat.channels(accounts.session(id).state,id).some(c=>c.id===event.channelId))continue;for(const ws of set)send(ws,event);}};
  async function refreshPresence(){
   if(presenceBusy||!accounts.db.state)return;presenceBusy=true;
@@ -48,17 +50,20 @@ export async function startApi(config) {
   }catch{briefingCleanup.unavailable();}finally{presenceBusy=false;}
  }
 
- async function reconcile() {
+ let reconcileQueue=Promise.resolve();
+ function reconcile(){const task=reconcileQueue.catch(()=>{}).then(reconcileNow);reconcileQueue=task;return task;}
+ async function reconcileNow() {
   // Rotated room names prevent old valid JWTs from reaching remaining members.
-  const activeRooms=new Set();
-  for(const p of accounts.db.state?.players||[])for(const c of allowed(p.id))activeRooms.add(c.room);
+  if(accounts.db.state)roomAccess.sync(accounts.db.state);
   for(const[id,rooms]of issued){
-   const desired=new Set(allowed(id).map(c=>c.room));
-   for(const room of rooms)if(!desired.has(room)){
+   const desired=new Set(accounts.db.accounts.some(a=>a.id===id)?allowed(id).map(c=>c.room):[]);
+   for(const room of [...rooms])if(!desired.has(room)){
     try{await rtc.removeParticipant(room,id);}catch{}
-    if(!activeRooms.has(room))try{await rtc.deleteRoom(room);}catch{}
+    // Empty rooms expire in LiveKit. Deleting here can race a newer join and
+    // disconnect everyone in a room that has become active again.
     rooms.delete(room);
    }
+   if(!rooms.size&&!accounts.db.accounts.some(a=>a.id===id))issued.delete(id);
   }
  }
  const server=http.createServer(async(req,res)=>{
@@ -66,7 +71,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.23.0',needsRegistration:accounts.status().needsRegistration});
+   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.24.0',needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');
@@ -109,6 +114,9 @@ export async function startApi(config) {
     if(body.type==='settings')throw new Error('Les réglages audio restent locaux à chaque PC.');
     const memberships=()=>new Map(accounts.db.state.squads.flatMap(q=>q.slots.filter(t=>t.playerId).map(t=>[t.playerId,q.id]))),before=memberships();
     await accounts.action(body,id);const after=memberships();
+    if(body.type==='deletePlayer'){
+     const removed=body.playerId;for(const ws of sockets.get(removed)||[])ws.close(4001,'account deleted');sockets.delete(removed);visits.delete(removed);forced.clear(removed);clearVoice(removed);activity.delete(removed);liveUsers=liveUsers.filter(p=>p.id!==removed);await sessions.revokeUser(removed);
+    }
     if(body.type==='briefingJoin')briefingCleanup.touch(body.operationId);
     // Joining/changing a squad and a leader's new briefing call restore its normal voice destination.
     for(const [playerId,target]of visits)if(target==='lobby'&&(before.get(playerId)!==after.get(playerId)||body.type==='briefingJoin'&&after.get(playerId)===body.squadId))visits.delete(playerId);
@@ -135,10 +143,11 @@ export async function startApi(config) {
     if(body.squadId)visits.set(id,body.squadId);else visits.delete(id);const forcedChanged=forced.clear(id);await reconcile();if(forcedChanged)voiceMoved();return reply(200,{ok:true});
    }
    if(req.method==='GET'&&route==='/voice/plan'){
+    await reconcileQueue;
     const channels=allowed(id),p=accounts.db.state.players.find(p=>p.id===id);
     for(const c of channels)if(c.kind==='primary'&&c.operationId)briefingCleanup.touch(c.operationId);
     for(const c of channels){
-     forced.record(accounts.session(id).state,id,c,{namespace,epoch});
+     forced.record(accounts.db.state,id,c,{namespace,epoch,roomAccess});
      const token=new AccessToken(config.apiKey,config.apiSecret,{identity:id,name:p.name,ttl:120});
      token.addGrant({room:c.room,roomJoin:true,canSubscribe:true,canPublish:c.canPublish,canPublishData:false,canPublishSources:c.kind==='primary'?[TrackSource.MICROPHONE,TrackSource.CAMERA,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]:[TrackSource.MICROPHONE],canUpdateOwnMetadata:false});
      c.token=await token.toJwt();if(!issued.has(id))issued.set(id,new Set());issued.get(id).add(c.room);
@@ -168,5 +177,5 @@ export async function startApi(config) {
   sessions.expire().then(keys=>{for(const ws of wss.clients)if(keys.includes(sessionKey(ws.authToken)))ws.close(4001,'session expired');}).catch(()=>{});
  },1000);timer.unref();
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port??8787,config.bind||'127.0.0.1',resolve);});
- return {accounts,chat,server,port:server.address().port,issue,close:async()=>{stopping=true;clearInterval(timer);for(const ws of wss.clients)ws.terminate();wss.close();await new Promise(r=>server.close(r));await chat.queue;await sessions.queue;}};
+ return {accounts,chat,server,port:server.address().port,issue,close:async()=>{stopping=true;clearInterval(timer);for(const ws of wss.clients)ws.terminate();wss.close();await new Promise(r=>server.close(r));await reconcileQueue;await chat.queue;await sessions.queue;}};
 }

@@ -1,7 +1,7 @@
 {
   "name": "hexagone",
   "productName": "HEXAGONE",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "description": "Communications et escouades pour les équipes Wardogs",
   "author": "HEXAGONE contributors",
   "private": true,
@@ -49,7 +49,8 @@
     "test:voice-stability": "node tests/voice-stability-ui.mjs",
     "dist:store": "node scripts/build-store.cjs",
     "dist:store:preview": "node scripts/build-store.cjs --preview",
-    "test:store-ui": "node tests/store-ui.mjs"
+    "test:store-ui": "node tests/store-ui.mjs",
+    "test:management": "node tests/team-management-ui.mjs"
   },
   "devDependencies": {
     "@actions/artifact": "4.0.0",
