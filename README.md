@@ -6,7 +6,7 @@ Projet communautaire indépendant. Aucune affiliation ou validation par l’édi
 
 ## État de cette copie
 
-Client et API 0.26.0 : catégories fixes/temporaires repliables, regroupement des salons par opération, repère des adjoints et nouvelles icônes de squad.
+Client et API 0.26.0 : une squad fixe et une temporaire par joueur, choix du vocal, catégories repliables et salons regroupés par opération.
 
 La version 0.18.0 introduit HEXAGONE, le logo de la structure et les accents bleus et rouges. La version 0.23.1 renomme aussi les composants, les exports et le dossier de données. Les anciens comptes, sessions et réglages sont repris automatiquement. Les rares anciens identifiants conservés dans les modules `legacy-*` servent uniquement à cette migration.
 

@@ -24,4 +24,11 @@ Les clients doivent être mis à jour en 0.26.0 pour gérer les doubles affectat
 
 `HEXAGONE-Setup-0.26.0-win64.exe` : 118 733 950 octets. SHA-256 : `625cd3ec89ac22ad3ffe6d8aa1edf61d3d0989c5b863af11571e5815427cc21e`.
 
-Signature Ed25519 des mises à jour conservée. Aucun certificat Authenticode ajouté, aucune soumission au Store. Les résultats du déploiement sont consignés après vérification.
+Signature Ed25519 des mises à jour conservée. Aucun certificat Authenticode ajouté, aucune soumission au Store.
+
+## Publication vérifiée le 9 décembre 2026
+
+- Site et flux de mise à jour activés en 0.26.0. Les deux domaines servent directement le manifeste signé et le même EXE. Signature, taille, en-tête d'exécutable, lien de téléchargement, somme affichée sur le site et 42 patchnotes vérifiés.
+- API 0.26.0 vérifiée sur l'adresse actuelle et l'ancienne. Seule l'API a redémarré (PID 3320463), après confirmation de l'absence de joueur en vocal ; LiveKit conserve son PID 2053231.
+- Sauvegarde privée préalable dans `/var/backups/hexagone/server-0.26.0-20261209`. Fichier des comptes inchangé octet pour octet après redémarrage : 47 comptes et 6 squads conservés. Réouverture confirmant aussi 21 messages et aucune opération au moment de ce déploiement.
+- Sources publiées dans `1db0e56`. Copie privée synchronisée avec sauvegarde des anciennes sources, configuration et données conservées.
