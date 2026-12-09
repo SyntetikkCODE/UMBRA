@@ -34,6 +34,12 @@ Les essais contrôlés établissent la correction du cas reproduit. La prochaine
 
 ## Publication
 
-Les vérifications de l'installeur et du déploiement sont consignées ci-dessous après publication. Aucun certificat Authenticode n'a été ajouté et aucune soumission au Microsoft Store n'a été effectuée dans cette version.
+Aucun certificat Authenticode n'a été ajouté et aucune soumission au Microsoft Store n'a été effectuée dans cette version.
 
 Installeur préparé : `HEXAGONE-Setup-0.24.0-win64.exe`, 118 730 572 octets, SHA-256 `c1c2c74ab562db3ec56218c8a7247379582a2f7e05351f5a0038e427e20a3d0a`.
+
+- Publication effective le 9 décembre 2026 : site et flux de mise à jour en 0.24.0, 40 entrées de patchnotes. Le manifeste signé correspond au fichier construit et le téléchargement partiel de l'EXE renvoie sa taille et son en-tête attendus.
+- Accès direct vérifié sur le nouveau domaine et les anciens chemins de mise à jour, sans redirection des manifestes ni des exécutables. Les pages publiques de l'ancien domaine redirigent vers HEXAGONE en conservant le chemin et la requête.
+- API 0.24.0 vérifiée sur les deux URL publiques. Seul `umbra-api` a été redémarré (PID 3315683) ; LiveKit conserve son PID 2053231. Le garde-fou de déploiement a confirmé l'absence de joueurs en vocal avant le redémarrage.
+- Sauvegarde privée préalable dans `/var/backups/hexagone/server-0.24.0-20261209`. Les 5 squads ont été retirées comme demandé. La comparaison et la réouverture des données confirment 46 comptes inchangés, 0 squad, 1 opération et 21 messages conservés.
+- Sources publiées dans `355a28d`. Copie privée synchronisée avec sauvegarde des anciennes sources, sans remplacer sa configuration ni ses données.
