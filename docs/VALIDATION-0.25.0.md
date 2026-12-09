@@ -27,4 +27,11 @@ Le banc historique `tests/ui.mjs` a aussi été lancé : il s'arrête sur le sé
 
 `HEXAGONE-Setup-0.25.0-win64.exe` : 118 733 456 octets. SHA-256 : `60117c16930bb960fea0525d9b132de0963aa44475ac69299094dbe04104b479`.
 
-La signature Ed25519 des mises à jour est conservée. Cette livraison n'ajoute pas de certificat Authenticode et ne réalise pas de soumission au Store. Les résultats du déploiement sont ajoutés après vérification.
+La signature Ed25519 des mises à jour est conservée. Cette livraison n'ajoute pas de certificat Authenticode et ne réalise pas de soumission au Store.
+
+## Publication vérifiée le 9 décembre 2026
+
+- Site et flux de mise à jour activés en 0.25.0. Les deux domaines servent directement le manifeste signé et l'EXE ; le manifeste correspond au fichier construit, et le téléchargement partiel confirme la taille de l'installeur. Les redirections des anciennes pages et les 41 patchnotes sont vérifiées.
+- API 0.25.0 vérifiée sur les URL publique actuelle et historique. Redémarrage de l'API uniquement, sans joueur en vocal au contrôle préalable : PID API 3319260, PID LiveKit 2053231 inchangé.
+- Sauvegarde privée préalable : `/var/backups/hexagone/server-0.25.0-20261209`. Fichier des comptes identique octet pour octet après redémarrage : les 47 comptes et 6 squads existantes sont conservés. Réouverture confirmant également les 21 messages ; aucune opération n'existait au moment de ce déploiement.
+- Sources publiées dans `3cc31c3`. Copie privée synchronisée avec sauvegarde des anciennes sources, configuration et données conservées.
