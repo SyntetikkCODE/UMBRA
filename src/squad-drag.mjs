@@ -5,7 +5,7 @@ export class SquadDrag{
   document.addEventListener('drop',async e=>{const target=this.target(e),drag=this.drag;this.drag=null;this.clear();if(!target||!drag)return;e.preventDefault();e.stopImmediatePropagation();try{if(drag.rail){const r=target.getBoundingClientRect();this.options.reorder(drag.id,target.dataset.id,e.clientY>r.top+r.height/2);}else await this.options.assign(drag.id,target.dataset.operationGroup||null);}catch(error){this.options.error(error);}});
   document.addEventListener('dragend',()=>{this.drag=null;this.clear();});
  }
- target(e){if(!this.drag)return null;if(this.drag.rail){const row=e.target.closest('.rail-squad[data-id]');return row&&row.dataset.id!==this.drag.id&&this.options.group(row.dataset.id)===this.options.group(this.drag.id)?row:null;}if(!this.options.admin())return null;const group=e.target.closest('[data-operation-group],.free-squads');return group&&this.options.group(this.drag.id)!==(group.dataset.operationGroup||null)?group:null;}
+ target(e){if(!this.drag)return null;if(this.drag.rail){const row=e.target.closest('.rail-squad[data-id]'),group=this.options.reorderGroup||this.options.group;return row&&row.dataset.id!==this.drag.id&&group(row.dataset.id)===group(this.drag.id)?row:null;}if(!this.options.admin())return null;const group=e.target.closest('[data-operation-group],.free-squads');return group&&this.options.group(this.drag.id)!==(group.dataset.operationGroup||null)?group:null;}
  clearTarget(){this.marked?.classList.remove('voice-order-target','operation-drop-target','order-target','order-before','order-after');this.marked=null;}
  clear(){this.clearTarget();this.source?.classList.remove('is-squad-dragging');this.source=null;}
 }

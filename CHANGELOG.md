@@ -4,6 +4,13 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.25.0 — Des squads mieux rangées (2026-12-09)
+
+- Les squads fixes et temporaires ont chacune leur catégorie repliable, sur la page Escouades et dans la liste des salons.
+- Les vocaux et textuels d’une squad suivent son opération. À la création d’une opération, les admins peuvent y inscrire plusieurs squads.
+- Un petit insigne identifie les adjoints à côté de leur pseudo.
+- Nouvelles icônes FOB, Tank / Driver et Pilote. Les choix Radio et Défense sont retirés.
+
 ## 0.24.0 — Squads et briefing (2026-12-09)
 
 - Choix entre squad fixe, gérée par les admins, et squad temporaire à la création.

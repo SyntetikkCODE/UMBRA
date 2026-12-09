@@ -1,7 +1,7 @@
 {
   "name": "hexagone",
   "productName": "HEXAGONE",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Communications et escouades pour les équipes Wardogs",
   "author": "HEXAGONE contributors",
   "private": true,
@@ -50,7 +50,8 @@
     "dist:store": "node scripts/build-store.cjs",
     "dist:store:preview": "node scripts/build-store.cjs --preview",
     "test:store-ui": "node tests/store-ui.mjs",
-    "test:management": "node tests/team-management-ui.mjs"
+    "test:management": "node tests/team-management-ui.mjs",
+    "test:categories": "node tests/squad-groups-ui.mjs"
   },
   "devDependencies": {
     "@actions/artifact": "4.0.0",

@@ -116,7 +116,11 @@ export function reduce(state, action) {
     case 'operationCreate': {
       if(!leaderAccess(s)&&!s.players.find(p=>p.id===me).admin)fail('La création d’une opération est réservée aux leaders, au commandement et aux admins.');
       const mine=membership(s),id=uid();
-      s.operations.push({id,name:action.name.trim(),description:action.description.trim(),type:action.kind,server:action.server.trim(),startsAt:action.startsAt,phase:'Préparation',createdBy:me,squadIds:mine?.leaderId===me&&!operationForSquad(s,mine.id)?[mine.id]:[],briefingSquadIds:[]});break;
+      const selected=action.squadIds===undefined?(mine?.leaderId===me&&!operationForSquad(s,mine.id)?[mine.id]:[]):action.squadIds;
+      if(!Array.isArray(selected)||selected.length>s.squads.length||new Set(selected).size!==selected.length||selected.some(id=>!s.squads.some(q=>q.id===id)))fail('Sélection d’escouades invalide.');
+      if(!s.players.find(p=>p.id===me).admin&&selected.some(id=>id!==mine?.id||mine.leaderId!==me))fail('Seul un admin peut inscrire les autres escouades.');
+      for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>!selected.includes(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!selected.includes(id));}
+      s.operations.push({id,name:action.name.trim(),description:action.description.trim(),type:action.kind,server:action.server.trim(),startsAt:action.startsAt,phase:'Préparation',createdBy:me,squadIds:[...selected],briefingSquadIds:[]});break;
     }
     case 'operationEdit':case 'operationDelete': {
       const o=s.operations.find(o=>o.id===action.operationId);if(!o)fail('Opération introuvable.');
