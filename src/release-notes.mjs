@@ -3,6 +3,14 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.26.0",
+  "title": "Une squad fixe et une temporaire",
+  "date": "2026-12-09",
+  "changes": [
+    "Tu peux appartenir à une squad fixe et une temporaire, avec accès aux deux vocaux et un choix entre les deux dans « Ma squad »."
+  ]
+},
+{
   "version": "0.25.0",
   "title": "Des squads mieux rangées",
   "date": "2026-12-09",

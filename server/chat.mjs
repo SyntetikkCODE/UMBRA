@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {membership} from '../src/model.mjs';
+import {belongsToSquad} from '../src/model.mjs';
 import {formatMessage,EMOJIS} from '../src/message-format.mjs';
 import {MAX_MEDIA,mediaType,writeMedia,removeMedia} from './chat-media.mjs';
 const MAX_HISTORY=500;
@@ -16,7 +16,7 @@ export class ChatStore {
   const all=[{id:'general',name:'général',description:'Discussions de la team.',scope:'team'},
    {id:'announcements',name:'annonces',description:'Informations du commandement.',scope:'team',announcements:true},
    ...state.squads.map(q=>({id:'squad:'+q.id,name:q.name,description:'Salon des membres de '+q.name+'.',scope:'squad',squadId:q.id})),...this.db.channels];
-  return all.filter(c=>c.scope==='team'||state.squads.some(q=>q.id===c.squadId)&&(user.admin||membership(state,userId)?.id===c.squadId)).map(c=>({...c,...(this.db.channelOverrides?.[c.id]||{}),canWrite:!!(!c.announcements||user.admin||user.commander),canDelete:!!c.custom&&user.admin,canEdit:user.admin,canDuplicate:user.admin}));
+  return all.filter(c=>c.scope==='team'||state.squads.some(q=>q.id===c.squadId)&&(user.admin||belongsToSquad(state,c.squadId,userId))).map(c=>({...c,...(this.db.channelOverrides?.[c.id]||{}),canWrite:!!(!c.announcements||user.admin||user.commander),canDelete:!!c.custom&&user.admin,canEdit:user.admin,canDuplicate:user.admin}));
  }
  channel(state,userId,id){const c=this.channels(state,userId).find(c=>c.id===id);if(!c)throw new Error('Salon inaccessible.');return c;}
  decorate(message){const parent=message.replyToId?(this.db.messages[message.channelId]||[]).find(m=>m.id===message.replyToId):null;return {...message,...(message.replyToId?{reply:parent?{id:parent.id,authorId:parent.authorId,text:parent.text.slice(0,180)}:{id:message.replyToId,deleted:true}}:{})};}

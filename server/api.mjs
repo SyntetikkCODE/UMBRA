@@ -1,3 +1,4 @@
+import {memberships,belongsToSquad} from '../src/model.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -23,7 +24,7 @@ export async function startApi(config) {
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;
  const briefingCleanup=new BriefingCleanup(config.briefingEmptyGraceMs??10000);
  const roomAccess=new RoomAccess();
- const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:state.players.find(p=>p.id===id)?.admin&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess});};
+ const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:(state.players.find(p=>p.id===id)?.admin||belongsToSquad(state,visit,id))&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
  const snapshot=id=>{const session=accounts.session(id);return {...session,state:{...session.state,settings:{mic:'',squadVolume:85,leadersVolume:100,ducking:true}},revision,onlineIds:online(),voiceUsers:liveUsers,voiceStates:[...voiceStates].map(([userId,value])=>({userId,...value}))};};
@@ -71,7 +72,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.25.0',needsRegistration:accounts.status().needsRegistration});
+   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.26.0',needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');
@@ -112,15 +113,18 @@ export async function startApi(config) {
    if(req.method==='GET'&&route==='/state')return reply(200,snapshot(id));
    if(req.method==='POST'&&route==='/action'){
     if(body.type==='settings')throw new Error('Les réglages audio restent locaux à chaque PC.');
-    const memberships=()=>new Map(accounts.db.state.squads.flatMap(q=>q.slots.filter(t=>t.playerId).map(t=>[t.playerId,q.id]))),before=memberships();
-    await accounts.action(body,id);const after=memberships();
+    const membershipKeys=()=>new Map(accounts.db.state.players.map(p=>[p.id,memberships(accounts.db.state,p.id).map(q=>q.id).sort().join('|')])),before=membershipKeys();
+    await accounts.action(body,id);const after=membershipKeys();
     if(body.type==='deletePlayer'){
      const removed=body.playerId;for(const ws of sockets.get(removed)||[])ws.close(4001,'account deleted');sockets.delete(removed);visits.delete(removed);forced.clear(removed);clearVoice(removed);activity.delete(removed);liveUsers=liveUsers.filter(p=>p.id!==removed);await sessions.revokeUser(removed);
     }
     if(body.type==='briefingJoin')briefingCleanup.touch(body.operationId);
-    // Joining/changing a squad and a leader's new briefing call restore its normal voice destination.
-    for(const [playerId,target]of visits)if(target==='lobby'&&(before.get(playerId)!==after.get(playerId)||body.type==='briefingJoin'&&after.get(playerId)===body.squadId))visits.delete(playerId);
-    for(const [playerId,target]of forcedDestinations)if(before.get(playerId)!==after.get(playerId)||!accounts.db.state.squads.some(q=>q.id===target)&&target!=='lobby'||body.type==='briefingJoin'&&after.get(playerId)===body.squadId)forced.clear(playerId);
+    // Explicit gathering selects that squad for all of its members, including
+    // players who also retain an assignment in the other formation.
+    const gathered=playerId=>body.type==='briefingJoin'&&belongsToSquad(accounts.db.state,body.squadId,playerId);
+    for(const [playerId,target]of visits){const p=accounts.db.state.players.find(p=>p.id===playerId);if(target==='lobby'?before.get(playerId)!==after.get(playerId):!accounts.db.state.squads.some(q=>q.id===target)||!p?.admin&&!belongsToSquad(accounts.db.state,target,playerId))visits.delete(playerId);}
+    for(const [playerId,target]of forcedDestinations)if(before.get(playerId)!==after.get(playerId)||!accounts.db.state.squads.some(q=>q.id===target)&&target!=='lobby'||gathered(playerId))forced.clear(playerId);
+    if(body.type==='briefingJoin')for(const p of accounts.db.state.players)if(gathered(p.id))visits.set(p.id,body.squadId);
     await reconcile();notify();return reply(200,snapshot(id));
    }
    if(req.method==='POST'&&route==='/replace'){await accounts.replace(body,id);await reconcile();notify();return reply(200,snapshot(id));}
@@ -139,7 +143,7 @@ export async function startApi(config) {
     forced.set(playerId,target);visits.delete(playerId);await reconcile();voiceMoved();notify();return reply(200,{ok:true});
    }
    if(req.method==='POST'&&route==='/voice/visit'){
-    if(body.squadId&&body.squadId!=='lobby'){accounts.admin(id);if(!accounts.db.state.squads.some(q=>q.id===body.squadId))throw new Error('Escouade introuvable.');}
+    if(body.squadId&&body.squadId!=='lobby'){if(!accounts.db.state.players.find(p=>p.id===id)?.admin&&!belongsToSquad(accounts.db.state,body.squadId,id))throw new Error('Ce vocal est réservé aux membres de cette squad et aux admins.');if(!accounts.db.state.squads.some(q=>q.id===body.squadId))throw new Error('Escouade introuvable.');}
     if(body.squadId)visits.set(id,body.squadId);else visits.delete(id);const forcedChanged=forced.clear(id);await reconcile();if(forcedChanged)voiceMoved();return reply(200,{ok:true});
    }
    if(req.method==='GET'&&route==='/voice/plan'){

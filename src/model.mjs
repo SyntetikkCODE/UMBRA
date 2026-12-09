@@ -36,7 +36,7 @@ export function validateState(s) {
     validateAppearance(q);
     for (const slot of q.slots) {
       if (!str(slot.id,80) || slotIds.has(slot.id) || !str(slot.role,32)) fail('Poste invalide.'); slotIds.add(slot.id);
-      if (slot.playerId !== null) { if (!ids.has(slot.playerId) || assigned.has(slot.playerId)) fail('Un joueur ne peut occuper qu’une place.'); assigned.add(slot.playerId); }
+      if (slot.playerId !== null) { if (!ids.has(slot.playerId) || assigned.has((q.formation??'temporary')+'|'+slot.playerId)) fail('Un joueur ne peut occuper qu’une place par type de squad.'); assigned.add((q.formation??'temporary')+'|'+slot.playerId); }
     }
     if(q.leaderId===null){if(q.slots.some(t=>t.playerId)||q.deputyId!==null)fail('Une escouade occupée doit avoir un chef.');}
     else if (!ids.has(q.leaderId) || !q.slots.some(t => t.playerId === q.leaderId)) fail('Le chef doit appartenir à l’escouade.');
@@ -57,7 +57,9 @@ export function validateState(s) {
   validateAudio(t);
   return s;
 }
-export const membership = (s,id=s.currentUserId) => s.squads.find(q=>q.slots.some(p=>p.playerId===id));
+export const memberships = (s,id=s.currentUserId) => s.squads.filter(q=>q.slots.some(p=>p.playerId===id));
+export const membership = (s,id=s.currentUserId,formation) => {const qs=memberships(s,id);return formation?qs.find(q=>(q.formation??'temporary')===formation):qs.find(q=>q.formation!=='fixed')||qs[0];};
+export const belongsToSquad = (s,squadId,id=s.currentUserId) => memberships(s,id).some(q=>q.id===squadId);
 export const canManage = (s,q) => s.players.find(p=>p.id===s.currentUserId)?.admin || q.formation!=='fixed'&&[q.leaderId,q.createdBy].includes(s.currentUserId);
 export const canChooseSlot = (s,q) => q.formation!=='fixed'||s.players.find(p=>p.id===s.currentUserId)?.admin;
 export const canBrief = (s,q) => q&&[q.leaderId,q.deputyId].includes(s.currentUserId);
@@ -69,12 +71,12 @@ export function reduce(state, action) {
   const manage = () => { requireSquad(); if (!canManage(s,q)) fail(q.formation==='fixed'?'Action réservée aux admins pour une squad fixe.':'Action réservée au chef, au créateur ou à un admin.'); };
   switch(action.type) {
     case 'join': {
-      requireSquad(); if (membership(s)) fail('Quitte d’abord ton escouade actuelle.');
+      requireSquad(); if (membership(s,me,q.formation??'temporary')) fail('Quitte d’abord ton autre squad de ce type.');
       if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées aux admins.');
       const slot = q.slots.find(t=>t.id===action.slotId); if (!slot || slot.playerId) fail('Cette place n’est plus disponible.'); slot.playerId=me;if(q.leaderId===null)q.leaderId=me;break;
     }
     case 'moveSlot': {
-      requireSquad();if(membership(s)?.id!==q.id)fail('Tu dois appartenir à cette escouade pour changer de poste.');
+      requireSquad();if(!belongsToSquad(s,q.id))fail('Tu dois appartenir à cette escouade pour changer de poste.');
       if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées aux admins.');
       const source=q.slots.find(t=>t.playerId===me),target=q.slots.find(t=>t.id===action.slotId);
       if(!target||target.playerId)fail('Cette place n’est plus disponible.');
@@ -87,7 +89,7 @@ export function reduce(state, action) {
     }
     case 'create': {
       const formation=action.formation??'temporary';if(!FORMATIONS.includes(formation))fail('Type de squad invalide.');if(formation==='fixed'&&!s.players.find(p=>p.id===me)?.admin)fail('La création d’une squad fixe est réservée aux admins.');
-      const join=action.join!==false;if(join&&membership(s)) fail('Quitte d’abord ton escouade actuelle.');
+      const join=action.join!==false;if(join&&membership(s,me,formation)) fail('Quitte d’abord ton autre squad de ce type.');
       validateAppearance(action);
       s.squads.push({id:uid(),name:action.name.trim(),formation,createdBy:me,type:action.kind,mood:action.mood,...squadAppearance(action),leaderId:join?me:null,deputyId:null,slots:[{id:uid(),role:action.role.trim(),playerId:join?me:null},...action.roles.map(role=>({id:uid(),role:role.trim(),playerId:null}))]}); break;
     }
@@ -103,7 +105,7 @@ export function reduce(state, action) {
     }
     case 'assign': {
       manage(); const slot=q.slots.find(t=>t.id===action.slotId); if(!slot || slot.playerId) fail('Place indisponible.');
-      if(!s.players.some(p=>p.id===action.playerId) || membership(s,action.playerId)) fail('Joueur indisponible.'); slot.playerId=action.playerId;if(q.leaderId===null)q.leaderId=action.playerId;break;
+      if(!s.players.some(p=>p.id===action.playerId) || membership(s,action.playerId,q.formation??'temporary')) fail('Joueur indisponible.'); slot.playerId=action.playerId;if(q.leaderId===null)q.leaderId=action.playerId;break;
     }
     case 'remove': {
       manage(); if(q.leaderId===action.playerId){if(q.slots.some(t=>t.playerId&&t.playerId!==action.playerId))fail('Transfère d’abord le commandement.');q.leaderId=null;}
@@ -118,7 +120,7 @@ export function reduce(state, action) {
       const mine=membership(s),id=uid();
       const selected=action.squadIds===undefined?(mine?.leaderId===me&&!operationForSquad(s,mine.id)?[mine.id]:[]):action.squadIds;
       if(!Array.isArray(selected)||selected.length>s.squads.length||new Set(selected).size!==selected.length||selected.some(id=>!s.squads.some(q=>q.id===id)))fail('Sélection d’escouades invalide.');
-      if(!s.players.find(p=>p.id===me).admin&&selected.some(id=>id!==mine?.id||mine.leaderId!==me))fail('Seul un admin peut inscrire les autres escouades.');
+      if(!s.players.find(p=>p.id===me).admin&&selected.some(id=>s.squads.find(q=>q.id===id)?.leaderId!==me))fail('Seul un admin peut inscrire les autres escouades.');
       for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>!selected.includes(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!selected.includes(id));}
       s.operations.push({id,name:action.name.trim(),description:action.description.trim(),type:action.kind,server:action.server.trim(),startsAt:action.startsAt,phase:'Préparation',createdBy:me,squadIds:[...selected],briefingSquadIds:[]});break;
     }
