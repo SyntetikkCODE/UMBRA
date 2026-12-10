@@ -3,6 +3,15 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.27.0",
+  "title": "Les soirées sur Discord",
+  "date": "2026-12-10",
+  "changes": [
+    "Lie ton compte Discord dans Réglages → Mon compte pour participer aux soirées organisées par le bot.",
+    "Les Squad Leads préparent leurs squads sur Discord. Le bot y affecte les inscrits selon leur type et leur rôle jusqu’à 20 h 30."
+  ]
+},
+{
   "version": "0.26.0",
   "title": "Une squad fixe et une temporaire",
   "date": "2026-12-09",

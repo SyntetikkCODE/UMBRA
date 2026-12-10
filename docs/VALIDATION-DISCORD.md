@@ -14,7 +14,7 @@
 
 Service séparé `hexagone-discord`, une instance PM2, écoute sur `127.0.0.1:8791`. Le point HTTPS `/discord/interactions` est installé ; une requête non signée reçoit HTTP 401. Discord a validé son PING signé et l'URL est enregistrée dans le portail. Nginx a été validé puis rechargé. Configuration et token hors du dépôt, fichiers en mode 600 ; données en mode 700.
 
-Le service reste en préparation (`ready: false`, `enabled: false`, `dailyEnabled: false`). Aucun token n'est configuré. Aucun message Discord ni synchronisation de squads de production n'a été exécuté. L'API et le client publiés sont toujours en 0.26.0. Le serveur LiveKit n'a pas été redémarré.
+Le service reste en préparation (`ready: false`, `enabled: false`, `dailyEnabled: false`). Le token est installé dans le fichier privé ; son identité est vérifiée par l'API officielle Discord. Le bot n'est pas encore invité sur le serveur. Aucun message Discord ni synchronisation de squads de production n'a été exécuté. L'API et le client publiés sont toujours en 0.26.0. Le serveur LiveKit n'a pas été redémarré.
 
 ## À valider après configuration
 

@@ -4,6 +4,11 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.27.0 — Les soirées sur Discord (2026-12-10)
+
+- Lie ton compte Discord dans Réglages → Mon compte pour participer aux soirées organisées par le bot.
+- Les Squad Leads préparent leurs squads sur Discord. Le bot y affecte les inscrits selon leur type et leur rôle jusqu’à 20 h 30.
+
 ## 0.26.0 — Une squad fixe et une temporaire (2026-12-09)
 
 - Tu peux appartenir à une squad fixe et une temporaire, avec accès aux deux vocaux et un choix entre les deux dans « Ma squad ».

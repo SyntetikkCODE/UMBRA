@@ -2,7 +2,7 @@
 
 ## État
 
-Le service HTTP, les commandes, la liaison des comptes et la synchronisation avec HEXAGONE sont implémentés. Les tests utilisent des comptes et un serveur isolés. Le client et l'API publiés restent en 0.26.0 ; le bot installé sur le VPS est en mode préparation, sans token ni publication quotidienne. L'activation et les essais sur Discord restent à faire.
+Le service HTTP, les commandes, la liaison des comptes et la synchronisation avec HEXAGONE sont implémentés. La version 0.27.0 est construite et testée ; le client et l'API publiés restent en 0.26.0. Discord a validé le point d'interaction du VPS et le token est configuré hors du dépôt. Le bot reste inactif en attendant son invitation sur le serveur et les essais réels, avant toute publication quotidienne.
 
 ## Règles retenues
 
