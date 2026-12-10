@@ -1,8 +1,8 @@
-# Bot Discord HEXAGONE — préparation
+# Bot Discord HEXAGONE
 
 ## État
 
-Cette première base est testable localement. Elle ne contient pas encore le service connecté à Discord ni l'endpoint de synchronisation dans l'API HEXAGONE. Aucun message Discord n'est envoyé, aucune donnée de production n'est modifiée et aucun compte fictif n'est créé dans l'app. Le client et l'API publiés restent en 0.26.0.
+Le service HTTP, les commandes, la liaison des comptes et la synchronisation avec HEXAGONE sont implémentés. Les tests utilisent des comptes et un serveur isolés. Le client et l'API publiés restent en 0.26.0 ; le bot installé sur le VPS est en mode préparation, sans token ni publication quotidienne. L'activation et les essais sur Discord restent à faire.
 
 ## Règles retenues
 
@@ -25,24 +25,53 @@ Le rôle Discord Squad Lead fait autorité pour ouvrir une squad. Le grade perma
 - `store.mjs` : persistance atomique, modifications sérialisées, conservation d'un fichier illisible.
 - `daily.mjs` : intention de publication persistante et reprise des envois incertains.
 - `messages.mjs` : données des messages, formulaire type/rôle et éditeur de composition avec ajouts de postes répétés.
-- `signatures.mjs` : vérification Ed25519 des interactions Discord ; le service HTTP devra aussi dédupliquer leurs identifiants.
-- `hexagone-batch.mjs` : préparation des squads temporaires au format HEXAGONE, sans écriture.
+- `signatures.mjs`, `http.mjs` : interactions signées, limite de taille, réponse immédiate avant les tâches lentes.
+- `controller.mjs` : commandes, formulaires, déduplication et vérification des rôles des chefs.
+- `publisher.mjs`, `clients.mjs` : appels Discord et API privée HEXAGONE, reprise des publications incertaines.
+- `server/discord-integration.mjs` : codes de liaison à usage unique et écritures limitées aux temporaires du bot.
+- `run.mjs`, `process-lock.mjs` : démarrage, configuration privée et verrou empêchant deux instances concurrentes.
 
 Depuis la racine du dépôt :
 
 ```powershell
 node --test tests/discord-roster.test.mjs
+node --test tests/discord-integration.test.mjs
+node tests/discord-link-ui.mjs
 node discord-bot/demo.mjs
 ```
 
-## Branchements restant à réaliser
+## Configuration et activation
 
-1. Créer l'application Discord HEXAGONE dans le compte du propriétaire, puis configurer son serveur, le salon quotidien et le rôle Squad Lead par leurs identifiants.
-2. Mettre en place une liaison vérifiée entre chaque compte Discord et son compte HEXAGONE. Ne pas rapprocher automatiquement les pseudos et ne pas demander les mots de passe HEXAGONE dans Discord.
-3. Relier les interactions aux modules et revérifier les droits des chefs. Les permissions proviennent exclusivement d'interactions Discord authentifiées et d'une lecture fiable des rôles, jamais d'un champ choisi par l'utilisateur.
-4. Ajouter un endpoint HEXAGONE limité aux squads appartenant au bot. Il devra revérifier 20 h 30 dans la transaction d'écriture, préserver les modifications manuelles et réutiliser les identifiants de squads/postes existants.
-5. Traiter explicitement la reprise du lendemain et les anciennes temporaires du bot, notamment si un vocal est encore utilisé ou si le staff a repris une squad. Ne pas effacer arbitrairement les squads existantes.
-6. Installer un service distinct sur le VPS OVH, avec configuration privée et redémarrage automatique ; tester dans un salon Discord dédié avant le message quotidien réel.
+Le service attend `HEX_DISCORD_CONFIG`, chemin absolu vers un JSON privé contenant :
+
+```json
+{
+  "applicationId": "IDENTIFIANT_APPLICATION",
+  "publicKey": "CLE_PUBLIQUE_DISCORD",
+  "botTokenFile": "/etc/hexagone-discord/bot-token",
+  "guildId": "IDENTIFIANT_SERVEUR",
+  "channelId": "IDENTIFIANT_SALON",
+  "squadLeadRoleId": "IDENTIFIANT_ROLE",
+  "staffRoleIds": [],
+  "enabled": false,
+  "dailyEnabled": false,
+  "bind": "127.0.0.1",
+  "port": 8791,
+  "hexagoneUrl": "http://127.0.0.1:8787",
+  "integrationSecret": "SECRET_ALEATOIRE_32_OCTETS_HEXADECIMAL",
+  "dataDir": "/var/lib/hexagone-discord"
+}
+```
+
+1. Inviter l'application sur le serveur avec les scopes `bot applications.commands` et les permissions Voir les salons, Envoyer des messages, Intégrer des liens et Voir les anciens messages (entier `84992`). Aucun intent privilégié n'est requis.
+2. Créer le token depuis le portail Discord et le placer dans le fichier privé indiqué, sans l'ajouter au dépôt ou au chat. Vérifier les identifiants du salon et du rôle.
+3. Configurer l'URL d'interaction HTTPS avec un proxy vers `127.0.0.1:8791/interactions`. Le mode préparation accepte les PING signés sans publier de message.
+4. Déployer l'API HEXAGONE contenant l'intégration et ajouter `discord.secret` à sa configuration privée, identique à `integrationSecret`. Les routes du bot refusent les appels transmis par le proxy public, même avec le secret.
+5. Publier le client contenant Réglages → Mon compte → Compte Discord. Chaque joueur y récupère une commande `/hex-lier CODE`, valable dix minutes. Aucun rapprochement de pseudos ni mot de passe transmis à Discord.
+6. Passer `enabled` à `true` et démarrer une seule instance. Le service vérifie l'identité du bot, le salon, le rôle et la connexion à HEXAGONE avant d'enregistrer les commandes.
+7. Tester dans un salon dédié avant de passer `dailyEnabled` à `true` pour le salon quotidien. À la reprise, un message manqué peut être publié entre 10 h et 20 h 30 ; un envoi incertain reste en attente de vérification, sans doublon automatique.
+
+Les squads reprises manuellement sont protégées. Les anciennes temporaires du bot ne sont supprimées que si elles n'ont pas changé et que leur vocal est vide. En cas d'indisponibilité du serveur vocal, les écritures sont suspendues. Les affectations confirmées sont figées à 20 h 30, y compris si une requête attend dans la file d'écriture.
 
 Le token du bot et les secrets d'intégration doivent rester dans une configuration privée hors du dépôt. Ne pas les envoyer dans le chat. Le bot n'a pas besoin de la permission Administrateur ni d'un accès au contenu de toutes les discussions pour les fonctionnalités prévues.
 

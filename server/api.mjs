@@ -1,3 +1,4 @@
+import {DiscordIntegration} from './discord-integration.mjs';
 import {memberships,belongsToSquad} from '../src/model.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
@@ -23,7 +24,9 @@ export async function startApi(config) {
  const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map();
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;
  const briefingCleanup=new BriefingCleanup(config.briefingEmptyGraceMs??10000);
- const roomAccess=new RoomAccess();
+ const roomAccess=new RoomAccess(),discord=new DiscordIntegration(accounts,{now:config.discordClock||(()=>new Date())}),discordEnabled=typeof config.discord?.secret==='string'&&/^[a-f0-9]{64}$/.test(config.discord.secret);
+ const activeSquads=()=>new Set(liveUsers.flatMap(p=>p.channels.filter(c=>c.kind==='primary'&&c.squadId).map(c=>c.squadId)));
+ async function confirmedBotSquads(){if(typeof config.discordActiveSquads==='function')return config.discordActiveSquads();const active=new Set();for(const room of await rtc.listRooms()){if(!room.name.startsWith(namespace+'-'))continue;const participants=await rtc.listParticipants(room.name);if(!participants.length)continue;for(const q of accounts.db.state?.squads||[])if(room.name.startsWith(namespace+'-squad-'+q.id+'-'))active.add(q.id);for(const o of accounts.db.state?.operations||[])if(room.name.startsWith(namespace+'-brief-'+o.id+'-'))for(const id of o.briefingSquadIds)active.add(id);}return active;}
  const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:(state.players.find(p=>p.id===id)?.admin||belongsToSquad(state,visit,id))&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
@@ -72,7 +75,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.26.0',needsRegistration:accounts.status().needsRegistration});
+   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.26.0',discordEnabled,needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');
@@ -97,7 +100,18 @@ export async function startApi(config) {
    if(req.method==='POST'&&route==='/auth/reset'){
     const reset=await accounts.resetPassword(body,config.trustProxy&&isIP(req.headers['x-real-ip']||'')?req.headers['x-real-ip']:req.socket.remoteAddress);await sessions.revokeUser(reset.userId);clearVoice(reset.userId);for(const ws of sockets.get(reset.userId)||[])ws.close(4001,'password reset');for(const c of allowed(reset.userId))try{await rtc.removeParticipant(c.room,reset.userId);}catch{}return reply(200,{ok:true});
    }
+   if(route.startsWith('/integrations/discord/bot/')){
+    const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&!req.headers['x-real-ip']&&!req.headers['x-forwarded-for'];
+    if(!discordEnabled||!local||!equal(req.headers.authorization,'Bot '+config.discord.secret))return reply(403,{error:'Accès intégration refusé.'});
+    if(req.method==='GET'&&route.endsWith('/snapshot'))return reply(200,discord.snapshot(activeSquads()));
+    if(req.method==='POST'&&route.endsWith('/claim'))return reply(200,await discord.claimLink(body));
+    if(req.method==='POST'&&route.endsWith('/sync')){const result=await discord.apply(body,await confirmedBotSquads());if(result.changed){for(const [playerId,target]of forcedDestinations)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);await reconcile();notify();}return reply(200,result);}
+    return reply(404,{error:'Route intégration introuvable.'});
+   }
    const id=identify(req);
+   if(req.method==='GET'&&route==='/discord/link')return reply(200,{enabled:discordEnabled,...discord.status(id)});
+   if(req.method==='POST'&&route==='/discord/link/start'){if(!discordEnabled)return reply(503,{error:'Le bot Discord est en cours de configuration.'});return reply(200,await discord.startLink(id));}
+   if(req.method==='POST'&&route==='/discord/link/remove')return reply(200,await discord.unlink(id));
    if(req.method==='POST'&&route==='/admin/password-reset')return reply(200,await accounts.beginPasswordReset(body.playerId,id));
    if(req.method==='GET'&&route==='/chat/channels')return reply(200,{channels:chat.channels(accounts.session(id).state,id)});
    if(req.method==='GET'&&route==='/chat/messages'){const params=new URL(req.url,'http://localhost').searchParams;return reply(200,chat.list(accounts.session(id).state,id,params.get('channelId'),params.has('before')?Number(params.get('before')):undefined));}
@@ -181,5 +195,5 @@ export async function startApi(config) {
   sessions.expire().then(keys=>{for(const ws of wss.clients)if(keys.includes(sessionKey(ws.authToken)))ws.close(4001,'session expired');}).catch(()=>{});
  },1000);timer.unref();
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port??8787,config.bind||'127.0.0.1',resolve);});
- return {accounts,chat,server,port:server.address().port,issue,close:async()=>{stopping=true;clearInterval(timer);for(const ws of wss.clients)ws.terminate();wss.close();await new Promise(r=>server.close(r));await reconcileQueue;await chat.queue;await sessions.queue;}};
+ return {accounts,chat,discord,server,port:server.address().port,issue,close:async()=>{stopping=true;clearInterval(timer);for(const ws of wss.clients)ws.terminate();wss.close();await new Promise(r=>server.close(r));await reconcileQueue;await chat.queue;await sessions.queue;}};
 }

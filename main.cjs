@@ -129,6 +129,7 @@ app.whenReady().then(async () => {
     catch(error){if(!remote||error.status===401)await remembered.clear();return null;}
   });
   handle('auth:logout', async()=>{ptt.stop();voiceOverlay.clear();require('./src/taskbar-badge.cjs').setTaskbarBadge(win,nativeImage,{unread:0,mentions:0});await remembered.clear();if(remote)await remote.logout().catch(()=>{});else await accounts.logout();});
+  for(const [name,route,post]of [['status','discord/link',false],['code','discord/link/start',true],['unlink','discord/link/remove',true]])handle('discord:'+name,()=>{if(!remote)throw new Error('La liaison Discord nécessite le serveur de la team.');return remote.request(route,post?{}:undefined);});
   handle('auth:tutorial', ()=>remote?remote.request('tutorial',{}):accounts.tutorialDone());
   handle('state:load', async()=>{const r=remote?await remote.request('state'):accounts.session();r.state=withPreferences(r.state);return r;});
   handle('state:action', async action=>{

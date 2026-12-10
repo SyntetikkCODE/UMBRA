@@ -1,0 +1,69 @@
+import {PREDEFINED_ROLES,roleLabel} from '../src/roles.mjs';
+import {changeNight,reconcileNight,acknowledgePlan,SQUAD_TYPES,validatePlan} from './roster.mjs';
+import {parisClock,nightPhase} from './schedule.mjs';import {signupModal,squadDraftMessage} from './messages.mjs';
+const snowflake=id=>typeof id==='string'&&/^\d{16,22}$/.test(id);
+const ephemeral=content=>({flags:64,allowed_mentions:{parse:[]},content});
+const clean=s=>String(s||'').replace(/@/g,'＠').replace(/[\\`*_~|>\[\]]/g,'\\$&');
+function fields(components){const result=new Map();function visit(node){if(node.custom_id){const value=node.values?.[0]??node.value;if(value!==undefined){if(result.has(node.custom_id))throw new Error('Champ en double.');result.set(node.custom_id,value);}}for(const child of node.components||[])visit(child);if(node.component)visit(node.component);}for(const node of components||[])visit(node);return result;}
+
+export class Controller{
+ constructor({config,store,discord,hexagone,publisher,now=()=>new Date(),onError=()=>{}}){Object.assign(this,{config,store,discord,hexagone,publisher,now,onError});this.queue=Promise.resolve();this.drafts=new Map();this.seen=new Map();this.roles=new Map();}
+ enqueue(fn){const task=this.queue.catch(()=>{}).then(fn);this.queue=task;return task;}
+ actor(interaction){
+  if(interaction.application_id!==this.config.applicationId||interaction.guild_id!==this.config.guildId||!snowflake(interaction.member?.user?.id))throw new Error('Cette interaction n’est pas autorisée ici.');
+  const member=interaction.member,roles=Array.isArray(member.roles)?member.roles:[],permissions=/^\d+$/.test(member.permissions||'')?BigInt(member.permissions):0n;
+  const value={discordId:member.user.id,canLead:roles.includes(this.config.squadLeadRoleId),staff:!!(permissions&8n)||roles.some(id=>(this.config.staffRoleIds||[]).includes(id))};this.roles.set(value.discordId,{canLead:value.canLead,at:this.now().getTime()});return value;
+ }
+ dispatch(interaction){
+  try{
+   const actor=this.actor(interaction),day=parisClock(this.now()).day;
+   if(!snowflake(interaction.id)||typeof interaction.token!=='string')throw new Error('Interaction invalide.');
+   for(const [id,at]of this.seen)if(this.now().getTime()-at>300000)this.seen.delete(id);if(this.seen.has(interaction.id))return {response:{type:5,data:{flags:64}}};this.seen.set(interaction.id,this.now().getTime());
+   let action,code;
+   if(interaction.type===2){const command=interaction.data?.name;if(command==='hex-lier'){code=interaction.data.options?.find(o=>o.name==='code')?.value;action='link';}else action=({'hex-dispo':'signup','hex-squad':'squad','hex-retirer':'withdraw','hex-figer':'freeze'})[command];}
+   else{const match=/^hex:(\d{4}-\d{2}-\d{2}):([a-z-]+)$/.exec(interaction.data?.custom_id||'');if(!match||match[1]!==day)throw new Error('Cette soirée est terminée. Utilise le message du jour.');action=match[2];}
+   if(!action)throw new Error('Commande inconnue.');
+   if(action==='signup')return {response:{type:9,data:signupModal(day)}};
+   if(action==='squad'){
+    if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');if(this.store.get(day).frozenAt||nightPhase(day,this.now())==='locked')throw new Error('Les squads sont figées. Utilise HEXAGONE.');
+    const own=this.store.get(day).squads.find(q=>q.leaderDiscordId===actor.discordId),draft=own?{id:own.id,name:own.name,type:own.type,leaderRole:own.slots[0].role,roles:own.slots.slice(1).map(t=>t.role)}:{name:'',type:null,leaderRole:null,roles:[]};this.drafts.set(day+'|'+actor.discordId,draft);return {response:{type:4,data:squadDraftMessage(day,draft)}};
+   }
+   if(action.startsWith('draft-')){
+    if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');const draft=this.drafts.get(day+'|'+actor.discordId);if(!draft)throw new Error('Rouvre « Créer ma squad » pour reprendre la composition.');
+    if(action==='draft-name')return {response:{type:9,data:{custom_id:'hex:'+day+':draft-name-submit',title:'Nom de ma squad',components:[{type:18,label:'Nom',component:{type:4,custom_id:'name',style:1,min_length:1,max_length:40,required:true,value:draft.name}}]}}};
+    if(action==='draft-cancel'){this.drafts.delete(day+'|'+actor.discordId);return {response:{type:7,data:ephemeral('Composition annulée.')}};}
+    if(action!=='draft-publish'){
+     const value=interaction.data.values?.[0];if(action==='draft-type'&&SQUAD_TYPES.includes(value))draft.type=value;
+     else if(action==='draft-leader'&&PREDEFINED_ROLES.includes(value))draft.leaderRole=value;
+     else if(action==='draft-add'&&PREDEFINED_ROLES.includes(value)&&draft.roles.length<15)draft.roles.push(value);
+     else if(action==='draft-remove')draft.roles.pop();else if(action==='draft-name-submit')draft.name=String(fields(interaction.data.components).get('name')||'').trim().slice(0,40);else throw new Error('Choix de poste invalide.');
+     return {response:{type:7,data:squadDraftMessage(day,draft)}};
+    }
+   }
+   const update=action==='draft-publish',response=update?{type:6}:{type:5,data:{flags:64}};
+   return {response,run:()=>this.enqueue(async()=>{
+    try{
+     if(action==='link'){await this.hexagone.claim(actor.discordId,code);await this.discord.editReply(interaction,{...ephemeral('Compte HEXAGONE associé. Tu peux maintenant participer à la soirée.'),embeds:[],components:[]});await this.synchronize(day);return;}
+     if(action==='status'){await this.discord.editReply(interaction,ephemeral(this.status(day,actor.discordId)));return;}
+     const snapshot=await this.hexagone.snapshot();if(!snapshot.links.some(l=>l.discordId===actor.discordId))throw new Error('Lie d’abord ton compte : dans HEXAGONE → Réglages → Mon compte → Compte Discord, copie la commande /hex-lier.');
+     let command;if(action==='signup-submit'){const data=fields(interaction.data.components);command={type:'signup',squadType:data.get('squadType'),role:data.get('role')};}
+     else if(action==='draft-publish'){const draft=this.drafts.get(day+'|'+actor.discordId);command={type:draft.id?'editSquad':'createSquad',squadId:draft.id,name:(draft.name||draft.type+' | '+snapshot.players.find(p=>p.id===snapshot.links.find(l=>l.discordId===actor.discordId)?.playerId)?.name).slice(0,40),squadType:draft.type,leaderRole:draft.leaderRole,roles:draft.roles};}
+     else if(['withdraw','freeze'].includes(action))command={type:action};else throw new Error('Action inconnue.');
+     await this.store.update(day,n=>{if(n.processedInteractions?.includes(interaction.id))return n;const next=changeNight(n,command,actor,this.now());next.processedInteractions=[...(n.processedInteractions||[]),interaction.id].slice(-1000);return next;});
+     let syncError;try{await this.synchronize(day);}catch(error){syncError=error;this.onError(error);}
+     const text=command.type==='withdraw'?'Disponibilité retirée.':command.type==='freeze'?'Affectations automatiques arrêtées.':this.status(day,actor.discordId);
+     await this.discord.editReply(interaction,{...ephemeral(text+(syncError?'\nSynchronisation en attente : '+syncError.message:'')),embeds:[],components:[]});if(update)this.drafts.delete(day+'|'+actor.discordId);
+    }catch(error){this.onError(error);await this.discord.editReply(interaction,{...ephemeral(error.message),embeds:[],components:[]}).catch(()=>{});}
+   })};
+  }catch(error){return {response:{type:4,data:ephemeral(error.message)}};}
+ }
+ status(day,id){const n=this.store.get(day),assigned=(n.appliedPlan||n.plan).assignments.find(a=>a.discordId===id),q=(n.appliedPlan||n.plan).squads.find(q=>q.id===assigned?.squadId);if(assigned)return 'Affectation : **'+clean(q.name)+'** · '+roleLabel(assigned.role)+(n.frozenAt?'\nLes squads sont figées ; les changements se font dans HEXAGONE.':'');const signup=n.signups.find(p=>p.discordId===id);if(!signup)return 'Tu n’es pas inscrit pour cette soirée.';if(signup.late||n.frozenAt)return 'Présence enregistrée après le verrouillage. Rejoins les joueurs ou le staff dans HEXAGONE pour ton affectation.';const waiting=n.plan.waiting.find(p=>p.discordId===id);return waiting?.reason==='already-temporary'?'Tu as déjà une squad temporaire dans HEXAGONE. Demande au staff de modifier ton affectation.':'Inscription enregistrée : '+signup.type+' · '+roleLabel(signup.role)+'. En attente d’un poste compatible.';}
+ async eligible(night){const ids=new Set();for(const q of night.squads){let entry=this.roles.get(q.leaderDiscordId);if(!entry||this.now().getTime()-entry.at>30000){try{const member=await this.discord.get('/guilds/'+this.config.guildId+'/members/'+q.leaderDiscordId);entry={canLead:member.roles.includes(this.config.squadLeadRoleId),at:this.now().getTime()};}catch(error){if(error.status!==404)throw error;entry={canLead:false,at:this.now().getTime()};}this.roles.set(q.leaderDiscordId,entry);}if(entry.canLead)ids.add(q.leaderDiscordId);}return ids;}
+ async synchronize(day){
+  const snapshot=await this.hexagone.snapshot();let night=this.store.get(day);const eligible=await this.eligible(night),links=new Map(snapshot.links.map(l=>[l.discordId,l.playerId])),context={links,eligibleLeaders:eligible,occupiedTemporaryIds:new Set(snapshot.occupiedTemporaryIds)};
+  night=await this.store.update(day,n=>{if(snapshot.applied&&snapshot.applied.revision>(n.appliedRevision??-1)){if(snapshot.applied.revision>n.revision)throw new Error('La sauvegarde du bot est plus ancienne que la répartition HEXAGONE. Le staff doit vérifier la reprise.');validatePlan(snapshot.applied.plan);n.appliedPlan=snapshot.applied.plan;n.appliedRevision=snapshot.applied.revision;if(n.frozenAt)n.plan=snapshot.applied.plan;}return reconcileNight(n,context,this.now());});
+  if(!night.frozenAt&&nightPhase(day,this.now())==='open'&&night.appliedRevision!==night.revision){const result=await this.hexagone.sync({day,revision:night.revision,plan:night.plan,eligibleLeaderIds:[...eligible]});night=await this.store.update(day,n=>{const acceptedAt=result.appliedAt?new Date(result.appliedAt):this.now();const accepted=acknowledgePlan(n,night.revision,acceptedAt);return reconcileNight(accepted,context,this.now());});}
+  const players=new Map(snapshot.players.map(p=>[p.id,p.name])),names=new Map(snapshot.links.map(l=>[l.discordId,players.get(l.playerId)]));await this.publisher.refresh(night,names);return night;
+ }
+ tick(){return this.enqueue(async()=>{const day=parisClock(this.now()).day;if(this.config.dailyEnabled)await this.publisher.daily();await this.synchronize(day);});}
+}
