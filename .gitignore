@@ -26,3 +26,5 @@ native/bin/
 
 store-dist/
 store/identity.local.json
+discord-nights.json
+discord-bot-data/
