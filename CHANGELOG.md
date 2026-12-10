@@ -8,6 +8,8 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 - Les chefs peuvent modifier leur squad fixe : postes, nombre de places, affectations et adjoint.
 - Les salons textuels automatiques des squads sont retirés. Les discussions générales et les salons personnalisés restent accessibles.
+- Sur Discord, les joueurs en attente apparaissent en haut du panneau et sont affectés dès qu’une squad propose leur poste.
+- À 20 h 30, le bot regroupe les squads préparées dans une opération prévue pour 21 h.
 
 ## 0.27.0 — Les soirées sur Discord (2026-12-10)
 

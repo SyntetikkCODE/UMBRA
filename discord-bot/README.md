@@ -53,6 +53,10 @@ Le message quotidien contient toutes les squads confirmées dans HEXAGONE, chacu
 
 Le nouveau message quotidien mentionne `@everyone`. Les modifications, changements de page et reprises après redémarrage restent silencieux. Le guide de liaison de compte apparaît uniquement dans son formulaire. Les émojis appartiennent à l'application Discord et reprennent les icônes de `assets/role-icons.mjs` ; leurs PNG sont conservés dans `discord-bot/assets/roles/`.
 
+Les inscrits sans affectation confirmée apparaissent en tête du panneau avec leur rôle et leur type. Ils rejoignent automatiquement une squad créée ou agrandie dès qu'un poste compatible se libère. Les joueurs déjà correctement placés restent dans leur squad ; les demandes incompatibles restent en attente.
+
+À partir de 20 h 30, le service demande à l'API de créer une opération `OP JJ/MM/AAAA 21:00`, programmée à 21 h, heure de Paris. L'API y inscrit les squads temporaires préparées par le bot qui sont encore présentes et disponibles. Les squads déjà dans une autre opération sont laissées en place ; aucune opération vide n'est créée. La création est enregistrée pour éviter les doublons après redémarrage et n'est pas rejouée si un admin supprime ensuite l'opération. Le briefing n'est pas ouvert automatiquement.
+
 ## Configuration et activation
 
 Le service attend `HEX_DISCORD_CONFIG`, chemin absolu vers un JSON privé contenant :

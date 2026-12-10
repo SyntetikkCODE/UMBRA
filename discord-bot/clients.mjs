@@ -18,6 +18,7 @@ export class HexagoneClient{
  snapshot(){return this.request('snapshot');}
  claim(discordId,code){return this.request('claim',{discordId,code});}
  sync(payload){return this.request('sync',payload);}
+ finalize(day){return this.request('finalize',{day});}
 }
 export const COMMANDS=[
  {name:'hex-lier',description:'Lier mon compte HEXAGONE',options:[{type:3,name:'code',description:'Code créé dans HEXAGONE → Réglages → Mon compte → Compte Discord',required:true,min_length:24,max_length:80}]},

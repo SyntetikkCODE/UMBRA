@@ -105,6 +105,7 @@ export async function startApi(config) {
     if(!discordEnabled||!local||!equal(req.headers.authorization,'Bot '+config.discord.secret))return reply(403,{error:'Accès intégration refusé.'});
     if(req.method==='GET'&&route.endsWith('/snapshot'))return reply(200,discord.snapshot(activeSquads()));
     if(req.method==='POST'&&route.endsWith('/claim'))return reply(200,await discord.claimLink(body));
+    if(req.method==='POST'&&route.endsWith('/finalize')){const result=await discord.finalize(body);if(result.changed){await reconcile();notify();}return reply(200,result);}
     if(req.method==='POST'&&route.endsWith('/sync')){const result=await discord.apply(body,await confirmedBotSquads());if(result.changed){for(const [playerId,target]of forcedDestinations)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);await reconcile();notify();}return reply(200,result);}
     return reply(404,{error:'Route intégration introuvable.'});
    }
