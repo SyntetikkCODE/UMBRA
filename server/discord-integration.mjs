@@ -46,7 +46,12 @@ export class DiscordIntegration{
  }
  snapshot(activeSquadIds=new Set()){
   const db=this.accounts.db,day=parisClock(this.now()).day,{editable,obsolete,protectedIds}=this.ownership(day,activeSquadIds),state=db.state;
-  return {day,links:metadata(db).links.filter(l=>db.accounts.some(a=>a.id===l.playerId)),players:(state?.players||[]).map(p=>({id:p.id,name:p.name})),occupiedTemporaryIds:[...new Set((state?.squads||[]).filter(q=>q.formation!=='fixed'&&!editable.has(q.id)&&!obsolete.has(q.id)).flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[])))],protectedSquadIds:[...protectedIds],appliedRevision:metadata(db).nights[day]?.revision??null,applied:metadata(db).nights[day]?.plan?{revision:metadata(db).nights[day].revision,plan:structuredClone(metadata(db).nights[day].plan),at:metadata(db).nights[day].appliedAt}:null};
+  const links=metadata(db).links.filter(l=>db.accounts.some(a=>a.id===l.playerId)),discordIds=new Map(links.map(l=>[l.playerId,l.discordId])),tracked=new Set(metadata(db).nights[day]?.squadIds||[]),visiblePlan={squads:[],assignments:[],waiting:[]};
+  for(const q of state?.squads||[])if(tracked.has(q.id)&&q.formation==='temporary'){
+   visiblePlan.squads.push({id:q.id,name:q.name,type:Object.keys(APP_SQUAD_TYPES).find(type=>APP_SQUAD_TYPES[type].kind===q.type)||'INFANTERIE',slots:q.slots.map(t=>({id:t.id,role:t.role}))});
+   for(const t of q.slots)if(t.playerId)visiblePlan.assignments.push({discordId:discordIds.get(t.playerId)||'hex:'+t.playerId,playerId:t.playerId,squadId:q.id,slotId:t.id,role:t.role,leader:q.leaderId===t.playerId});
+  }
+  return {day,links,visiblePlan,players:(state?.players||[]).map(p=>({id:p.id,name:p.name})),occupiedTemporaryIds:[...new Set((state?.squads||[]).filter(q=>q.formation!=='fixed'&&!editable.has(q.id)&&!obsolete.has(q.id)).flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[])))],protectedSquadIds:[...protectedIds],appliedRevision:metadata(db).nights[day]?.revision??null,applied:metadata(db).nights[day]?.plan?{revision:metadata(db).nights[day].revision,plan:structuredClone(metadata(db).nights[day].plan),at:metadata(db).nights[day].appliedAt}:null};
  }
  apply({day,revision,plan,eligibleLeaderIds},activeSquadIds=new Set()){return this.accounts.serialized(async()=>{
   validateDay(day);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Les affectations automatiques sont fermées après 20 h 30.');

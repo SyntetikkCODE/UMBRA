@@ -55,6 +55,8 @@ Le nouveau message quotidien mentionne `@everyone`. Les modifications, changemen
 
 Les inscrits sans affectation confirmée apparaissent en tête du panneau avec leur rôle et leur type. Ils rejoignent automatiquement une squad créée ou agrandie dès qu'un poste compatible se libère. Les joueurs déjà correctement placés restent dans leur squad ; les demandes incompatibles restent en attente.
 
+Le panneau reflète la composition réelle dans HEXAGONE, y compris les ajouts manuels à une squad préparée par le bot. La protection des modifications du staff empêche leur écrasement automatique ; elle ne masque pas les joueurs déjà placés. Un poste manquant est indiqué dans l'attente, avec son rôle précis : le type de squad seul ne suffit pas à affecter un inscrit à un autre rôle.
+
 À partir de 20 h 30, le service demande à l'API de créer une opération `OP JJ/MM/AAAA 21:00`, programmée à 21 h, heure de Paris. L'API y inscrit les squads temporaires préparées par le bot qui sont encore présentes et disponibles. Les squads déjà dans une autre opération sont laissées en place ; aucune opération vide n'est créée. La création est enregistrée pour éviter les doublons après redémarrage et n'est pas rejouée si un admin supprime ensuite l'opération. Le briefing n'est pas ouvert automatiquement.
 
 ## Configuration et activation

@@ -13,7 +13,7 @@ function waitingFields(night,plan,names,emojis){
  const title='EN ATTENTE · '+waiting.length,fields=[];let value='';
  for(const p of waiting){
   const name=names.has(p.discordId)?clean(names.get(p.discordId)).slice(0,100):/^\d{16,22}$/.test(p.discordId)?'<@'+p.discordId+'>':'Inscrit';
-  const reason=p.late?' · après 20 h 30':reasons.get(p.discordId)==='already-temporary'?' · déjà en squad temporaire':reasons.get(p.discordId)==='unlinked'?' · compte à lier':'';
+  const reason=p.late?' · après 20 h 30':reasons.get(p.discordId)==='already-temporary'?' · déjà en squad temporaire':reasons.get(p.discordId)==='unlinked'?' · compte à lier':reasons.get(p.discordId)==='no-compatible-slot'?' · aucun poste '+clean(roleLabel(p.role))+' libre':'';
   const line='• '+roleSymbol(p.role,emojis)+' '+name+' · '+p.type+reason;
   if(value.length+line.length+1>1024){fields.push({name:fields.length?title+' · suite':title,value,inline:false});value='';}
   value+=(value?'\n':'')+line;
@@ -22,13 +22,13 @@ function waitingFields(night,plan,names,emojis){
 }
 function squadFields(squad,plan,names,emojis){
  const assigned=new Map(plan.assignments.filter(a=>a.squadId===squad.id).map(a=>[a.slotId,a]));
- const lines=squad.slots.map((slot,i)=>{const a=assigned.get(slot.id);return '• '+(i===0?'**[CHEF]** ':'')+roleSymbol(slot.role,emojis)+' '+(a?clean(names.get(a.discordId)||'Inscrit').slice(0,100):'Place disponible');});
+ const lines=squad.slots.map((slot,i)=>{const a=assigned.get(slot.id);return '• '+(a?.leader?'**[CHEF]** ':'')+roleSymbol(slot.role,emojis)+' '+(a?clean(names.get(a.discordId)||'Inscrit').slice(0,100):'Place disponible');});
  const title=clean(squad.name).slice(0,180)+' · '+assigned.size+'/'+squad.slots.length,fields=[];let value='**JOUEURS**';
  for(const line of lines){if(value.length+line.length+1>1024){fields.push({name:fields.length?title+' · suite':title,value,inline:false});value='**JOUEURS · suite**';}value+='\n'+line;}
  fields.push({name:fields.length?title+' · suite':title,value,inline:false});return fields;
 }
 export function dailyMessage(night,now=new Date(),{names=new Map(),emojis={},notify=false}={}){
- const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,plan=night.appliedPlan||{squads:[],assignments:[]};
+ const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,plan=night.visiblePlan||night.appliedPlan||{squads:[],assignments:[]};
  const summary=SQUAD_TYPES.map(type=>type+' **'+night.signups.filter(p=>p.type===type&&!p.late).length+'**').join(' · ');
  const description=(locked?'Squads figées · les changements se font dans HEXAGONE.':'Inscris-toi pour ce soir. Affectations jusqu’à **20 h 30**.')+(night.operation?'\n**'+clean(night.operation.name)+'** · départ à **21 h**.':'')+'\n'+summary;
  const pages=[[]];let size=0;for(const field of [...waitingFields(night,plan,names,emojis),...plan.squads.flatMap(q=>squadFields(q,plan,names,emojis))]){const length=field.name.length+field.value.length;if(size+length>5400||pages.at(-1).length>=25){pages.push([]);size=0;}pages.at(-1).push(field);size+=length;}
