@@ -8,7 +8,7 @@ Le bot est actif sur le VPS depuis le 10 décembre 2026. Le client et l'API 0.27
 
 1. Dans HEXAGONE, ouvrir Réglages → Mon compte → Compte Discord et copier la commande.
 2. Dans le message quotidien Discord, cliquer sur **Lier mon compte**, coller le code ou la commande dans le formulaire privé et valider. La commande slash `/hex-lier` reste disponible.
-3. Cliquer sur **Participer / Modifier** pour choisir son type et son rôle. Un membre portant le rôle Discord Squad Lead peut préparer la composition avec **Créer ma squad**.
+3. Cliquer sur **Participer / Modifier** pour choisir son type et son rôle. Un membre portant le rôle Discord Squad Lead peut ouvrir **Créer / Modifier ma squad**, choisir son poste et saisir les quantités, par exemple `Builders 5` puis `Pilote 3` sur deux lignes. Ces places s'ajoutent à celle du chef ; la limite reste de 16 joueurs avec lui.
 4. Consulter **Mon affectation** pour connaître sa squad ou la raison de son attente. Après 20 h 30, les changements de squads se font dans HEXAGONE.
 
 ## Règles retenues
@@ -47,7 +47,11 @@ node tests/discord-link-ui.mjs
 node discord-bot/demo.mjs
 ```
 
-L'éditeur conserve les choix de type et de poste, permet les postes répétés et retire ses boutons à l'annulation. Les brouillons et formulaires sont privés ; ouvrir un formulaire ne crée aucune inscription ou squad.
+La composition existante est reprise dans le formulaire lors d'une modification. Les formulaires sont privés ; les ouvrir ne crée aucune inscription ou squad. La liste accepte les noms affichés des rôles : « Recon » désigne le rôle actuel Recon, « Breacher » le rôle actuel Breacher.
+
+Le message quotidien contient toutes les squads confirmées dans HEXAGONE, chacune avec sa liste verticale de joueurs, son chef et les émojis des rôles. Les anciennes cartes séparées sont archivées dans la sauvegarde privée puis retirées seulement après confirmation de la mise à jour du panneau. En cas de dépassement des limites Discord, des boutons permettent de changer de page dans le même message.
+
+Le nouveau message quotidien mentionne `@everyone`. Les modifications, changements de page et reprises après redémarrage restent silencieux. Le guide de liaison de compte apparaît uniquement dans son formulaire. Les émojis appartiennent à l'application Discord et reprennent les icônes de `assets/role-icons.mjs` ; leurs PNG sont conservés dans `discord-bot/assets/roles/`.
 
 ## Configuration et activation
 

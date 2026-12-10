@@ -8,7 +8,9 @@ export const RELEASE_NOTES=[
   "date": "2026-12-10",
   "changes": [
     "Lie ton compte Discord dans Réglages → Mon compte pour participer aux soirées organisées par le bot.",
-    "Les Squad Leads préparent leurs squads sur Discord. Le bot y affecte les inscrits selon leur type et leur rôle jusqu’à 20 h 30."
+    "Les chefs créent leurs squads sur Discord en indiquant des quantités par rôle. Le bot affecte les inscrits jusqu’à 20 h 30.",
+    "Le message quotidien regroupe toutes les squads avec leurs joueurs et les icônes de rôle.",
+    "Le message de 10 h mentionne @everyone. L’aide pour lier son compte se trouve dans le bouton dédié."
   ]
 },
 {

@@ -1,12 +1,36 @@
 import {PREDEFINED_ROLES,roleLabel} from '../src/roles.mjs';
+import {formatComposition} from './composition.mjs';
 import {SQUAD_TYPES} from './roster.mjs';import {nightPhase} from './schedule.mjs';
 const row=component=>({type:1,components:[component]});
 const button=(id,label,style=2,disabled=false)=>({type:2,custom_id:id,label,style,disabled});
 const options=values=>values.map(value=>({label:roleLabel(value),value}));
 const clean=value=>String(value??'').replace(/[\\`*_~|>\[\]]/g,'\\$&').replace(/@/g,'＠');
-export function dailyMessage(night,now=new Date()){
- const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,counts=new Map(SQUAD_TYPES.map(type=>[type,night.signups.filter(p=>p.type===type&&!p.late).length]));
- return {allowed_mentions:{parse:[]},embeds:[{title:'Qui joue ce soir ?',description:locked?'Les squads sont figées dans HEXAGONE. Les ajouts se font maintenant dans l’app.':'Première visite ? Clique sur « Lier mon compte » et colle le code ou la commande copiée dans HEXAGONE → Réglages → Mon compte → Compte Discord.\nChoisis ensuite ton type de squad et ton rôle. Les Squad Leads peuvent ouvrir leur squad.',color:0x6486ae,fields:SQUAD_TYPES.map(type=>({name:type,value:counts.get(type)+' inscrit'+(counts.get(type)>1?'s':''),inline:true})),footer:{text:'HEXAGONE · soirée '+night.day+' · verrouillage 20 h 30 (Paris)'}}],components:[{type:1,components:[button('hex:'+night.day+':signup',locked?'Présence tardive':'Participer / Modifier',1,expired),button('hex:'+night.day+':withdraw','Me retirer',2,expired),button('hex:'+night.day+':squad','Créer ma squad',2,locked),button('hex:'+night.day+':status','Mon affectation',2,expired),button('hex:'+night.day+':link-form','Lier mon compte',2,expired)]}]};
+const marker=day=>'HEXAGONE · soirée '+day+' · verrouillage 20 h 30 (Paris)';
+function squadFields(squad,plan,names,emojis){
+ const assigned=new Map(plan.assignments.filter(a=>a.squadId===squad.id).map(a=>[a.slotId,a]));
+ const lines=squad.slots.map((slot,i)=>{const a=assigned.get(slot.id),symbol=/^<:[a-zA-Z0-9_]{2,32}:\d{16,22}>$/.test(emojis[slot.role]||'')?emojis[slot.role]:'['+roleLabel(slot.role)+']';return '• '+(i===0?'**[CHEF]** ':'')+symbol+' '+(a?clean(names.get(a.discordId)||'Inscrit').slice(0,100):'Place disponible');});
+ const title=clean(squad.name).slice(0,180)+' · '+assigned.size+'/'+squad.slots.length,fields=[];let value='**JOUEURS**';
+ for(const line of lines){if(value.length+line.length+1>1024){fields.push({name:fields.length?title+' · suite':title,value,inline:false});value='**JOUEURS · suite**';}value+='\n'+line;}
+ fields.push({name:fields.length?title+' · suite':title,value,inline:false});return fields;
+}
+export function dailyMessage(night,now=new Date(),{names=new Map(),emojis={},notify=false}={}){
+ const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,plan=night.appliedPlan||{squads:[],assignments:[]};
+ const summary=SQUAD_TYPES.map(type=>type+' **'+night.signups.filter(p=>p.type===type&&!p.late).length+'**').join(' · ');
+ const description=(locked?'Squads figées · les changements se font dans HEXAGONE.':'Inscris-toi pour ce soir. Affectations jusqu’à **20 h 30**.')+'\n'+summary;
+ const pages=[[]];let size=0;for(const field of plan.squads.flatMap(q=>squadFields(q,plan,names,emojis))){const length=field.name.length+field.value.length;if(size+length>5400||pages.at(-1).length>=25){pages.push([]);size=0;}pages.at(-1).push(field);size+=length;}
+ const index=Math.max(0,Math.min(pages.length-1,Number.isSafeInteger(night.displayPage)?night.displayPage:0));
+ const components=[{type:1,components:[button('hex:'+night.day+':signup',locked?'Présence tardive':'Participer / Modifier',1,expired),button('hex:'+night.day+':withdraw','Me retirer',2,expired),button('hex:'+night.day+':squad','Créer / Modifier ma squad',2,locked),button('hex:'+night.day+':status','Mon affectation',2,expired),button('hex:'+night.day+':link-form','Lier mon compte',2,expired)]}];
+ if(pages.length>1)components.push({type:1,components:[button('hex:'+night.day+':page-prev','◀',2,index===0||expired),button('hex:'+night.day+':page-next','▶',2,index===pages.length-1||expired)]});
+ return {content:'@everyone',allowed_mentions:{parse:notify?['everyone']:[],users:[],roles:[],replied_user:false},embeds:[{title:'Qui joue ce soir ?',description:description+(pages.length>1?'\nPage '+(index+1)+'/'+pages.length:''),color:0x6486ae,fields:pages[index],footer:{text:marker(night.day)}}],components};
+}
+export function squadModal(day,draft){
+ const select=(id,values,current)=>({type:3,custom_id:id,options:options(values).map(o=>({...o,default:o.value===current})),min_values:1,max_values:1});
+ return {custom_id:'hex:'+day+':squad-submit',title:draft.id?'Modifier ma squad':'Créer ma squad',components:[
+  {type:18,label:'Nom de la squad',component:{type:4,custom_id:'name',style:1,max_length:40,required:false,...(draft.name?{value:draft.name}:{})}},
+  {type:18,label:'Type de squad',component:select('squadType',SQUAD_TYPES,draft.type)},
+  {type:18,label:'Ton poste de chef',component:select('leaderRole',PREDEFINED_ROLES,draft.leaderRole)},
+  {type:18,label:'Places en plus du chef',description:'Un rôle et une quantité par ligne. Maximum : 15 places + toi.',component:{type:4,custom_id:'composition',style:2,max_length:1500,required:false,placeholder:'Builders 5\nPilote 3',value:draft.composition??formatComposition(draft.roles||[])}}
+ ]};
 }
 export function signupModal(day){return {custom_id:'hex:'+day+':signup-submit',title:'Game de ce soir',components:[{type:18,label:'Type de squad',component:{type:3,custom_id:'squadType',options:options(SQUAD_TYPES),min_values:1,max_values:1}},{type:18,label:'Ton rôle',component:{type:3,custom_id:'role',options:options(PREDEFINED_ROLES),min_values:1,max_values:1}}]};}
 export function squadDraftMessage(day,draft){

@@ -7,7 +7,9 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 ## 0.27.0 — Les soirées sur Discord (2026-12-10)
 
 - Lie ton compte Discord dans Réglages → Mon compte pour participer aux soirées organisées par le bot.
-- Les Squad Leads préparent leurs squads sur Discord. Le bot y affecte les inscrits selon leur type et leur rôle jusqu’à 20 h 30.
+- Les chefs créent leurs squads sur Discord en indiquant des quantités par rôle. Le bot affecte les inscrits jusqu’à 20 h 30.
+- Le message quotidien regroupe toutes les squads avec leurs joueurs et les icônes de rôle.
+- Le message de 10 h mentionne @everyone. L’aide pour lier son compte se trouve dans le bouton dédié.
 
 ## 0.26.0 — Une squad fixe et une temporaire (2026-12-09)
 

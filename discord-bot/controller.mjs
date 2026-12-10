@@ -1,6 +1,7 @@
+import {parseComposition} from './composition.mjs';
 import {PREDEFINED_ROLES,roleLabel} from '../src/roles.mjs';
 import {changeNight,reconcileNight,acknowledgePlan,SQUAD_TYPES,validatePlan} from './roster.mjs';
-import {parisClock,nightPhase} from './schedule.mjs';import {signupModal,squadDraftMessage} from './messages.mjs';
+import {parisClock,nightPhase} from './schedule.mjs';import {signupModal,squadDraftMessage,squadModal} from './messages.mjs';
 const snowflake=id=>typeof id==='string'&&/^\d{16,22}$/.test(id);
 const ephemeral=content=>({flags:64,allowed_mentions:{parse:[]},content});
 const clean=s=>String(s||'').replace(/@/g,'＠').replace(/[\\`*_~|>\[\]]/g,'\\$&');
@@ -23,13 +24,15 @@ export class Controller{
    if(interaction.type===2){const command=interaction.data?.name;if(command==='hex-lier'){code=interaction.data.options?.find(o=>o.name==='code')?.value;action='link';}else action=({'hex-dispo':'signup','hex-squad':'squad','hex-retirer':'withdraw','hex-figer':'freeze'})[command];}
    else{const match=/^hex:(\d{4}-\d{2}-\d{2}):([a-z-]+)$/.exec(interaction.data?.custom_id||'');if(!match||match[1]!==day)throw new Error('Cette soirée est terminée. Utilise le message du jour.');action=match[2];}
    if(!action)throw new Error('Commande inconnue.');
-   if(action==='link-form')return {response:{type:9,data:{custom_id:'hex:'+day+':link-submit',title:'Lier mon compte HEXAGONE',components:[{type:18,label:'Code ou commande copiée dans HEXAGONE',component:{type:4,custom_id:'code',style:1,min_length:24,max_length:100,required:true}}]}}};
+   if(action==='link-form')return {response:{type:9,data:{custom_id:'hex:'+day+':link-submit',title:'Lier mon compte HEXAGONE',components:[{type:10,content:'Dans **HEXAGONE → Réglages → Mon compte → Compte Discord**, copie la commande, puis colle-la ci-dessous. Le code est valable **10 minutes** et ne doit pas être publié dans le salon.'},{type:18,label:'Code ou commande copiée dans HEXAGONE',component:{type:4,custom_id:'code',style:1,min_length:24,max_length:100,required:true}}]}}};
    if(action==='link-submit'){code=String(fields(interaction.data.components).get('code')||'').trim().replace(/^\/hex-lier\s+/i,'');action='link';}
    if(action==='signup')return {response:{type:9,data:signupModal(day)}};
    if(action==='squad'){
     if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');if(this.store.get(day).frozenAt||nightPhase(day,this.now())==='locked')throw new Error('Les squads sont figées. Utilise HEXAGONE.');
-    const own=this.store.get(day).squads.find(q=>q.leaderDiscordId===actor.discordId),draft=own?{id:own.id,name:own.name,type:own.type,leaderRole:own.slots[0].role,roles:own.slots.slice(1).map(t=>t.role)}:{name:'',type:null,leaderRole:null,roles:[]};this.drafts.set(day+'|'+actor.discordId,draft);return {response:{type:4,data:squadDraftMessage(day,draft)}};
+    const own=this.store.get(day).squads.find(q=>q.leaderDiscordId===actor.discordId),draft=own?{id:own.id,name:own.name,type:own.type,leaderRole:own.slots[0].role,roles:own.slots.slice(1).map(t=>t.role)}:{name:'',type:null,leaderRole:null,roles:[]};const saved=own?draft:this.drafts.get(day+'|'+actor.discordId)||draft;this.drafts.set(day+'|'+actor.discordId,saved);return {response:{type:9,data:squadModal(day,saved)}};
    }
+   if(action==='squad-submit'){if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');const input=fields(interaction.data.components),old=this.drafts.get(day+'|'+actor.discordId)||{};this.drafts.set(day+'|'+actor.discordId,{...old,name:String(input.get('name')||'').trim(),type:input.get('squadType'),leaderRole:input.get('leaderRole'),composition:String(input.get('composition')||'')});}
+   if(action==='page-prev'||action==='page-next')return {response:{type:6},run:()=>this.enqueue(async()=>{try{await this.store.update(day,n=>({...n,displayPage:Math.max(0,(n.displayPage||0)+(action==='page-next'?1:-1))}));await this.synchronize(day);}catch(error){this.onError(error);}})};
    if(action.startsWith('draft-')){
     if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');const draft=this.drafts.get(day+'|'+actor.discordId);if(!draft)throw new Error('Rouvre « Créer ma squad » pour reprendre la composition.');
     if(action==='draft-name')return {response:{type:9,data:{custom_id:'hex:'+day+':draft-name-submit',title:'Nom de ma squad',components:[{type:18,label:'Nom',component:{type:4,custom_id:'name',style:1,min_length:1,max_length:40,required:true,value:draft.name}}]}}};
@@ -49,12 +52,12 @@ export class Controller{
      if(action==='status'){await this.discord.editReply(interaction,ephemeral(this.status(day,actor.discordId)));return;}
      const snapshot=await this.hexagone.snapshot();if(!snapshot.links.some(l=>l.discordId===actor.discordId))throw new Error('Lie d’abord ton compte : dans HEXAGONE → Réglages → Mon compte → Compte Discord, copie la commande /hex-lier.');
      let command;if(action==='signup-submit'){const data=fields(interaction.data.components);command={type:'signup',squadType:data.get('squadType'),role:data.get('role')};}
-     else if(action==='draft-publish'){const draft=this.drafts.get(day+'|'+actor.discordId);command={type:draft.id?'editSquad':'createSquad',squadId:draft.id,name:(draft.name||draft.type+' | '+snapshot.players.find(p=>p.id===snapshot.links.find(l=>l.discordId===actor.discordId)?.playerId)?.name).slice(0,40),squadType:draft.type,leaderRole:draft.leaderRole,roles:draft.roles};}
+     else if(action==='draft-publish'||action==='squad-submit'){const draft=this.drafts.get(day+'|'+actor.discordId);command={type:draft.id?'editSquad':'createSquad',squadId:draft.id,name:(draft.name||draft.type+' | '+snapshot.players.find(p=>p.id===snapshot.links.find(l=>l.discordId===actor.discordId)?.playerId)?.name).slice(0,40),squadType:draft.type,leaderRole:draft.leaderRole,roles:action==='squad-submit'?parseComposition(draft.composition):draft.roles};}
      else if(['withdraw','freeze'].includes(action))command={type:action};else throw new Error('Action inconnue.');
      await this.store.update(day,n=>{if(n.processedInteractions?.includes(interaction.id))return n;const next=changeNight(n,command,actor,this.now());next.processedInteractions=[...(n.processedInteractions||[]),interaction.id].slice(-1000);return next;});
      let syncError;try{await this.synchronize(day);}catch(error){syncError=error;this.onError(error);}
      const text=command.type==='withdraw'?'Disponibilité retirée.':command.type==='freeze'?'Affectations automatiques arrêtées.':this.status(day,actor.discordId);
-     await this.discord.editReply(interaction,{...ephemeral(text+(syncError?'\nSynchronisation en attente : '+syncError.message:'')),embeds:[],components:[]});if(update)this.drafts.delete(day+'|'+actor.discordId);
+     await this.discord.editReply(interaction,{...ephemeral(text+(syncError?'\nSynchronisation en attente : '+syncError.message:'')),embeds:[],components:[]});if(update||action==='squad-submit')this.drafts.delete(day+'|'+actor.discordId);
     }catch(error){this.onError(error);await this.discord.editReply(interaction,{...ephemeral(error.message),embeds:[],components:[]}).catch(()=>{});}
    })};
   }catch(error){return {response:{type:4,data:ephemeral(error.message)}};}
