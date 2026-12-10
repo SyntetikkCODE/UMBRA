@@ -23,6 +23,8 @@ export class Controller{
    if(interaction.type===2){const command=interaction.data?.name;if(command==='hex-lier'){code=interaction.data.options?.find(o=>o.name==='code')?.value;action='link';}else action=({'hex-dispo':'signup','hex-squad':'squad','hex-retirer':'withdraw','hex-figer':'freeze'})[command];}
    else{const match=/^hex:(\d{4}-\d{2}-\d{2}):([a-z-]+)$/.exec(interaction.data?.custom_id||'');if(!match||match[1]!==day)throw new Error('Cette soirée est terminée. Utilise le message du jour.');action=match[2];}
    if(!action)throw new Error('Commande inconnue.');
+   if(action==='link-form')return {response:{type:9,data:{custom_id:'hex:'+day+':link-submit',title:'Lier mon compte HEXAGONE',components:[{type:18,label:'Code ou commande copiée dans HEXAGONE',component:{type:4,custom_id:'code',style:1,min_length:24,max_length:100,required:true}}]}}};
+   if(action==='link-submit'){code=String(fields(interaction.data.components).get('code')||'').trim().replace(/^\/hex-lier\s+/i,'');action='link';}
    if(action==='signup')return {response:{type:9,data:signupModal(day)}};
    if(action==='squad'){
     if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');if(this.store.get(day).frozenAt||nightPhase(day,this.now())==='locked')throw new Error('Les squads sont figées. Utilise HEXAGONE.');
@@ -31,7 +33,7 @@ export class Controller{
    if(action.startsWith('draft-')){
     if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');const draft=this.drafts.get(day+'|'+actor.discordId);if(!draft)throw new Error('Rouvre « Créer ma squad » pour reprendre la composition.');
     if(action==='draft-name')return {response:{type:9,data:{custom_id:'hex:'+day+':draft-name-submit',title:'Nom de ma squad',components:[{type:18,label:'Nom',component:{type:4,custom_id:'name',style:1,min_length:1,max_length:40,required:true,value:draft.name}}]}}};
-    if(action==='draft-cancel'){this.drafts.delete(day+'|'+actor.discordId);return {response:{type:7,data:ephemeral('Composition annulée.')}};}
+    if(action==='draft-cancel'){this.drafts.delete(day+'|'+actor.discordId);return {response:{type:7,data:{...ephemeral('Composition annulée.'),embeds:[],components:[]}}};}
     if(action!=='draft-publish'){
      const value=interaction.data.values?.[0];if(action==='draft-type'&&SQUAD_TYPES.includes(value))draft.type=value;
      else if(action==='draft-leader'&&PREDEFINED_ROLES.includes(value))draft.leaderRole=value;

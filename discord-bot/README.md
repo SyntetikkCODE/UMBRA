@@ -2,7 +2,14 @@
 
 ## État
 
-Le service HTTP, les commandes, la liaison des comptes et la synchronisation avec HEXAGONE sont implémentés. La version 0.27.0 est construite et testée ; le client et l'API publiés restent en 0.26.0. Discord a validé le point d'interaction du VPS et le token est configuré hors du dépôt. Le bot reste inactif en attendant son invitation sur le serveur et les essais réels, avant toute publication quotidienne.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le client et l'API 0.27.0 sont publiés. Le salon et le rôle Squad Lead sont configurés ; le message quotidien et les interactions signées sont opérationnels. Les premiers comptes liés et inscriptions ont été observés. La répartition complète d'une soirée et le prochain passage à 20 h 30 restent à valider avec les joueurs.
+
+## Utilisation
+
+1. Dans HEXAGONE, ouvrir Réglages → Mon compte → Compte Discord et copier la commande.
+2. Dans le message quotidien Discord, cliquer sur **Lier mon compte**, coller le code ou la commande dans le formulaire privé et valider. La commande slash `/hex-lier` reste disponible.
+3. Cliquer sur **Participer / Modifier** pour choisir son type et son rôle. Un membre portant le rôle Discord Squad Lead peut préparer la composition avec **Créer ma squad**.
+4. Consulter **Mon affectation** pour connaître sa squad ou la raison de son attente. Après 20 h 30, les changements de squads se font dans HEXAGONE.
 
 ## Règles retenues
 
@@ -39,6 +46,8 @@ node --test tests/discord-integration.test.mjs
 node tests/discord-link-ui.mjs
 node discord-bot/demo.mjs
 ```
+
+L'éditeur conserve les choix de type et de poste, permet les postes répétés et retire ses boutons à l'annulation. Les brouillons et formulaires sont privés ; ouvrir un formulaire ne crée aucune inscription ou squad.
 
 ## Configuration et activation
 
