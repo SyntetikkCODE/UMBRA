@@ -12,13 +12,12 @@
 
 ## VPS
 
-Service séparé `hexagone-discord`, une instance PM2, écoute sur `127.0.0.1:8791`. Le point HTTPS `/discord/interactions` est installé ; une requête non signée reçoit HTTP 401. Nginx a été validé puis rechargé. Configuration et token hors du dépôt, fichiers en mode 600 ; données en mode 700.
+Service séparé `hexagone-discord`, une instance PM2, écoute sur `127.0.0.1:8791`. Le point HTTPS `/discord/interactions` est installé ; une requête non signée reçoit HTTP 401. Discord a validé son PING signé et l'URL est enregistrée dans le portail. Nginx a été validé puis rechargé. Configuration et token hors du dépôt, fichiers en mode 600 ; données en mode 700.
 
 Le service reste en préparation (`ready: false`, `enabled: false`, `dailyEnabled: false`). Aucun token n'est configuré. Aucun message Discord ni synchronisation de squads de production n'a été exécuté. L'API et le client publiés sont toujours en 0.26.0. Le serveur LiveKit n'a pas été redémarré.
 
 ## À valider après configuration
 
-- Enregistrement de l'URL dans le portail avec un PING réellement signé par Discord.
 - Token, invitation sur le serveur et permissions minimales du salon ; vérification du rôle exact.
 - Déploiement de l'API et du client contenant la liaison de compte.
 - Parcours réel avec un chef et un joueur dans un salon de test, modification et retrait, redémarrage sans doublon et vérification du prochain passage à 20 h 30.
