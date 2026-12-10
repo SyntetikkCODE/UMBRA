@@ -4,6 +4,11 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.28.0 — Gestion des squads fixes (2026-12-10)
+
+- Les chefs peuvent modifier leur squad fixe : postes, nombre de places, affectations et adjoint.
+- Les salons textuels automatiques des squads sont retirés. Les discussions générales et les salons personnalisés restent accessibles.
+
 ## 0.27.0 — Les soirées sur Discord (2026-12-10)
 
 - Lie ton compte Discord dans Réglages → Mon compte pour participer aux soirées organisées par le bot.

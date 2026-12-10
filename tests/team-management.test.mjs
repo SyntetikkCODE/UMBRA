@@ -5,11 +5,15 @@ test('Player search ignores French accents and case, sorts numeric names natural
 const empty=()=>({...fixture(),squads:[],operations:[]}),create={type:'create',name:'FIXED',formation:'fixed',join:false,role:'Medic',roles:['Entry Frag','Libre'],kind:'Infanterie',mood:'Tactique'},op={type:'operationCreate',name:'OP',kind:'Match',description:'',server:'',startsAt:''};
 const as=(s,id,action)=>reduce({...s,currentUserId:id},action);
 function fixed(){let s=reduce(empty(),create),q=s.squads[0];s=reduce(s,{type:'assign',squadId:q.id,slotId:q.slots[0].id,playerId:'swade'});s=reduce(s,{type:'assign',squadId:q.id,slotId:q.slots[1].id,playerId:'regret'});s=reduce(s,{type:'deputy',squadId:q.id,playerId:'regret'});return s;}
-test('Fixed squads require admin creation, membership changes and structural edits, including for their leader',()=>{
- let s=fixed(),q=s.squads[0];assert.equal(canManage({...s,currentUserId:'swade'},q),false);
- for(const [id,action]of [['miko',{type:'join',slotId:q.slots[2].id}],['swade',{type:'moveSlot',slotId:q.slots[2].id}],['regret',{type:'leave'}],['swade',{type:'deputy',playerId:null}],['swade',{type:'delete'}],['swade',{type:'edit',name:'Changed',kind:'Appui',mood:'Chill'}]])assert.throws(()=>as(s,id,{squadId:q.id,...action}),/admin/);
- assert.throws(()=>as(empty(),'miko',create),/admins/);s=reduce(s,{type:'assign',squadId:q.id,slotId:q.slots[2].id,playerId:'miko'});assert.equal(s.squads[0].slots[2].playerId,'miko');validateState(s);
+test('Fixed squad leaders manage roles, slots, assignments and deputies while ordinary members remain restricted',()=>{
+ let s=fixed(),q=s.squads[0];assert.equal(canManage({...s,currentUserId:'swade'},q),true);
+ for(const [id,action]of [['miko',{type:'join',slotId:q.slots[2].id}],['regret',{type:'leave'}],['regret',{type:'deputy',playerId:null}],['regret',{type:'edit',name:'Forbidden',kind:'Appui',mood:'Chill'}],['swade',{type:'delete'}],['swade',{type:'edit',name:'Cannot convert',kind:'Appui',mood:'Chill',formation:'temporary'}]])assert.throws(()=>as(s,id,{squadId:q.id,...action}),/admin/);
+ const slots=q.slots.map((t,i)=>({...t,role:i===0?'Pilote':t.role}));slots.push({id:'new-free',role:'Builders',playerId:null});s=as(s,'swade',{type:'edit',squadId:q.id,name:'Leader managed',kind:'Appui',mood:'Chill',formation:'fixed',slots});q=s.squads[0];assert.equal(q.slots[0].role,'Pilote');assert.equal(q.slots.length,4);assert.equal(q.slots[1].playerId,'regret');
+ s=reduce(s,{type:'assign',squadId:q.id,slotId:q.slots[2].id,playerId:'miko'});s=reduce(s,{type:'deputy',squadId:q.id,playerId:'miko'});assert.equal(s.squads[0].deputyId,'miko');s=reduce(s,{type:'remove',squadId:q.id,playerId:'regret'});assert.equal(s.squads[0].slots[1].playerId,null);
+ s=reduce(s,{type:'moveSlot',squadId:q.id,slotId:q.slots[1].id});assert.equal(s.squads[0].slots[1].playerId,'swade');s.squads[0].createdBy='swade';s=reduce(s,{type:'leader',squadId:q.id,playerId:'miko'});assert.equal(canManage(s,s.squads[0]),false);assert.equal(canManage({...s,currentUserId:'miko'},s.squads[0]),true);
+ assert.throws(()=>as(empty(),'miko',create),/admins/);validateState(s);
 });
+
 test('Temporary squads remain open to ordinary creators and members, but cannot be promoted to fixed by their leader',()=>{
  let s=as(empty(),'miko',{...create,formation:'temporary',join:true}),q=s.squads[0];assert.equal(canManage(s,q),true);assert.throws(()=>reduce(s,{type:'edit',squadId:q.id,name:'Hidden fixed',kind:q.type,mood:q.mood,formation:'fixed'}),/admins/);
  s=as(s,'regret',{type:'join',squadId:q.id,slotId:q.slots[1].id});s=reduce(s,{type:'moveSlot',squadId:q.id,slotId:q.slots[2].id});assert.equal(s.squads[0].slots[2].playerId,'regret');s=reduce(s,{type:'leave',squadId:q.id});assert.ok(!s.squads[0].slots.some(t=>t.playerId==='regret'));

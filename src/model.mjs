@@ -60,24 +60,25 @@ export function validateState(s) {
 export const memberships = (s,id=s.currentUserId) => s.squads.filter(q=>q.slots.some(p=>p.playerId===id));
 export const membership = (s,id=s.currentUserId,formation) => {const qs=memberships(s,id);return formation?qs.find(q=>(q.formation??'temporary')===formation):qs.find(q=>q.formation!=='fixed')||qs[0];};
 export const belongsToSquad = (s,squadId,id=s.currentUserId) => memberships(s,id).some(q=>q.id===squadId);
-export const canManage = (s,q) => s.players.find(p=>p.id===s.currentUserId)?.admin || q.formation!=='fixed'&&[q.leaderId,q.createdBy].includes(s.currentUserId);
-export const canChooseSlot = (s,q) => q.formation!=='fixed'||s.players.find(p=>p.id===s.currentUserId)?.admin;
+export const canManage = (s,q) => s.players.find(p=>p.id===s.currentUserId)?.admin || q.leaderId===s.currentUserId || q.formation!=='fixed'&&q.createdBy===s.currentUserId;
+export const canChooseSlot = (s,q) => q.formation!=='fixed'||canManage(s,q);
+export const canDeleteSquad = (s,q) => canManage(s,q)&&(q.formation!=='fixed'||s.players.find(p=>p.id===s.currentUserId)?.admin);
 export const canBrief = (s,q) => q&&[q.leaderId,q.deputyId].includes(s.currentUserId);
 export const leaderAccess = (s,id=s.currentUserId) => s.players.find(p=>p.id===id)?.commander || s.squads.some(q=>q.leaderId===id || q.deputyId===id);
 export function reduce(state, action) {
   const s = upgradeState(state), me = s.currentUserId;
   const q = s.squads.find(q=>q.id===action.squadId);
   const requireSquad = () => { if (!q) fail('Escouade introuvable.'); };
-  const manage = () => { requireSquad(); if (!canManage(s,q)) fail(q.formation==='fixed'?'Action réservée aux admins pour une squad fixe.':'Action réservée au chef, au créateur ou à un admin.'); };
+  const manage = () => { requireSquad(); if (!canManage(s,q)) fail(q.formation==='fixed'?'Action réservée au chef de cette squad fixe ou aux admins.':'Action réservée au chef, au créateur ou à un admin.'); };
   switch(action.type) {
     case 'join': {
       requireSquad(); if (membership(s,me,q.formation??'temporary')) fail('Quitte d’abord ton autre squad de ce type.');
-      if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées aux admins.');
+      if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées au chef ou aux admins.');
       const slot = q.slots.find(t=>t.id===action.slotId); if (!slot || slot.playerId) fail('Cette place n’est plus disponible.'); slot.playerId=me;if(q.leaderId===null)q.leaderId=me;break;
     }
     case 'moveSlot': {
       requireSquad();if(!belongsToSquad(s,q.id))fail('Tu dois appartenir à cette escouade pour changer de poste.');
-      if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées aux admins.');
+      if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées au chef ou aux admins.');
       const source=q.slots.find(t=>t.playerId===me),target=q.slots.find(t=>t.id===action.slotId);
       if(!target||target.playerId)fail('Cette place n’est plus disponible.');
       source.playerId=null;target.playerId=me;break;
@@ -95,7 +96,7 @@ export function reduce(state, action) {
     }
     case 'edit': {
       manage(); q.name=action.name.trim(); q.type=action.kind; q.mood=action.mood;
-      if(action.formation!==undefined){if(!FORMATIONS.includes(action.formation))fail('Type de squad invalide.');if(action.formation!==q.formation&&action.formation==='fixed'&&!s.players.find(p=>p.id===me)?.admin)fail('Action réservée aux admins.');q.formation=action.formation;}
+      if(action.formation!==undefined){if(!FORMATIONS.includes(action.formation))fail('Type de squad invalide.');if(action.formation!==(q.formation??'temporary')&&!s.players.find(p=>p.id===me)?.admin)fail('Le changement de type de squad est réservé aux admins.');q.formation=action.formation;}
       validateAppearance(action);if(action.icon!==undefined)q.icon=action.icon;if(action.color!==undefined)q.color=action.color;
       if(action.slots) {
         const occupied=q.slots.filter(t=>t.playerId);
@@ -113,7 +114,7 @@ export function reduce(state, action) {
     }
     case 'leader': { manage(); if(!q.slots.some(t=>t.playerId===action.playerId)) fail('Le chef doit être membre.'); q.leaderId=action.playerId; if(q.deputyId===action.playerId)q.deputyId=null; break; }
     case 'deputy': { manage(); q.deputyId=action.playerId || null; break; }
-    case 'delete': { manage(); s.squads=s.squads.filter(t=>t.id!==q.id);for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>id!==q.id);o.briefingSquadIds=o.briefingSquadIds.filter(id=>id!==q.id);} break; }
+    case 'delete': { manage(); if(!canDeleteSquad(s,q))fail('La suppression d’une squad fixe est réservée aux admins.');s.squads=s.squads.filter(t=>t.id!==q.id);for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>id!==q.id);o.briefingSquadIds=o.briefingSquadIds.filter(id=>id!==q.id);} break; }
     case 'profile': { const p=s.players.find(p=>p.id===me);p.name=action.name.trim();if(action.description!==undefined)p.description=action.description.trim();if(action.picture!==undefined)p.picture=action.picture;for(const key of ['banner','profileGradient','primaryRole','secondaryRole'])if(action[key]!==undefined)p[key]=structuredClone(action[key]);break; }
     case 'operationCreate': {
       if(!leaderAccess(s)&&!s.players.find(p=>p.id===me).admin)fail('La création d’une opération est réservée aux leaders, au commandement et aux admins.');

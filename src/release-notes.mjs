@@ -3,6 +3,15 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.28.0",
+  "title": "Gestion des squads fixes",
+  "date": "2026-12-10",
+  "changes": [
+    "Les chefs peuvent modifier leur squad fixe : postes, nombre de places, affectations et adjoint.",
+    "Les salons textuels automatiques des squads sont retirés. Les discussions générales et les salons personnalisés restent accessibles."
+  ]
+},
+{
   "version": "0.27.0",
   "title": "Les soirées sur Discord",
   "date": "2026-12-10",

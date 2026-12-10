@@ -15,7 +15,7 @@ export class ChatStore {
   const user=state.players.find(p=>p.id===userId);if(!user)throw new Error('Compte introuvable.');
   const all=[{id:'general',name:'général',description:'Discussions de la team.',scope:'team'},
    {id:'announcements',name:'annonces',description:'Informations du commandement.',scope:'team',announcements:true},
-   ...state.squads.map(q=>({id:'squad:'+q.id,name:q.name,description:'Salon des membres de '+q.name+'.',scope:'squad',squadId:q.id})),...this.db.channels];
+   ...this.db.channels];
   return all.filter(c=>c.scope==='team'||state.squads.some(q=>q.id===c.squadId)&&(user.admin||belongsToSquad(state,c.squadId,userId))).map(c=>({...c,...(this.db.channelOverrides?.[c.id]||{}),canWrite:!!(!c.announcements||user.admin||user.commander),canDelete:!!c.custom&&user.admin,canEdit:user.admin,canDuplicate:user.admin}));
  }
  channel(state,userId,id){const c=this.channels(state,userId).find(c=>c.id===id);if(!c)throw new Error('Salon inaccessible.');return c;}

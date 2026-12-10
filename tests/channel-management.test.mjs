@@ -13,8 +13,8 @@ test('Channel management: rename preserves history, audience changes revoke acce
  const second=await chat.duplicate(getState,'a',channel.id);assert.notEqual(second.name,copy.name);
  await chat.update(getState,'a',{channelId:'general',name:'Bienvenue',description:'Discussion de la team'});assert.equal(chat.channel(state,'b','general').name,'Bienvenue');assert.equal(chat.channel(state,'b','general').canWrite,true);
  await assert.rejects(chat.update(getState,'a',{channelId:'announcements',name:'News',description:'',announcements:false}),/automatiques/);
- await chat.update(getState,'a',{channelId:'squad:one',name:'Discussion alpha',description:'Préparation'});assert.equal(chat.channel(state,'b','squad:one').name,'Discussion alpha');assert.throws(()=>chat.channel(state,'c','squad:one'),/inaccessible/);
- const reopened=new ChatStore(dir);await reopened.open();assert.equal(reopened.channel(state,'a',channel.id).name,'ordres');assert.equal(reopened.channel(state,'a','general').name,'Bienvenue');assert.equal(reopened.channel(state,'a','squad:one').name,'Discussion alpha');assert.equal(reopened.list(state,'a',channel.id).messages.length,1);
+ await assert.rejects(chat.update(getState,'a',{channelId:'squad:one',name:'Discussion alpha',description:'Préparation'}),/inaccessible/);assert.throws(()=>chat.channel(state,'c','squad:one'),/inaccessible/);
+ const reopened=new ChatStore(dir);await reopened.open();assert.equal(reopened.channel(state,'a',channel.id).name,'ordres');assert.equal(reopened.channel(state,'a','general').name,'Bienvenue');assert.throws(()=>reopened.channel(state,'a','squad:one'),/inaccessible/);assert.equal(reopened.list(state,'a',channel.id).messages.length,1);
  await assert.rejects(chat.update(getState,'a',{channelId:channel.id,name:'x'.repeat(41),description:''}),/invalide/);
 });
 test('Queued edit and duplicate recheck admin rights at commit time; channel limits apply to duplication',async()=>{

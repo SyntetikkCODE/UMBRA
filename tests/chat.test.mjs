@@ -5,6 +5,12 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import {startApi} from '../server/api.mjs';
 import {ChatStore} from '../server/chat.mjs';
+test('Automatic squad text channels disappear without exposing or erasing their archived messages',async()=>{
+ const directory=await fs.mkdtemp(path.resolve(import.meta.dirname,'../artifacts/retired-squad-chat-')),chat=new ChatStore(directory);await chat.open();const state={players:[{id:'a',admin:true},{id:'b',admin:false}],squads:[{id:'one',name:'Fixed',formation:'fixed',slots:[{playerId:'b'}]}]},id='squad:one';
+ chat.db.messages[id]=[{id:'old',sequence:1,text:'Private history'}];await chat.commit(chat.db);const saved=await fs.readFile(chat.file);
+ for(const user of ['a','b']){assert.deepEqual(chat.channels(state,user).map(c=>c.id),['general','announcements']);assert.throws(()=>chat.list(state,user,id),/inaccessible/);await assert.rejects(chat.send(()=>state,user,{channelId:id,text:'Forbidden'}),/inaccessible/);await assert.rejects(chat.upload(()=>state,user,{channelId:id,name:'test'},Buffer.from('x')),/inaccessible/);}
+ assert.deepEqual(await fs.readFile(chat.file),saved);const reopened=new ChatStore(directory);await reopened.open();assert.equal(reopened.db.messages[id][0].text,'Private history');assert.throws(()=>reopened.channel(state,'a',id),/inaccessible/);
+});
 test('Shared text: private ACL, authenticated author, announcement rights, realtime filtering and restart persistence',async()=>{
  const directory=await fs.mkdtemp(path.resolve(import.meta.dirname,'../artifacts/chat-'));
  const config={dataDir:directory,port:0,bind:'127.0.0.1',apiKey:'test',apiSecret:'0'.repeat(64),livekitUrl:'http://127.0.0.1:65530',publicVoiceUrl:'ws://127.0.0.1:65530',joinCode:'test-code'};
@@ -13,7 +19,7 @@ test('Shared text: private ACL, authenticated author, announcement rights, realt
  const register=async name=>(await request(null,'auth/register',{name,password:'test-password',joinCode:'test-code'})).data;
  try{
   const a=await register('Admin'),b=await register('Member'),c=await register('Outside');const aid=a.state.currentUserId,bid=b.state.currentUserId;
-  const created=await request(a.token,'action',{type:'create',name:'PRIVATE',kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Recon']}),q=created.data.state.squads[0],channel='squad:'+q.id;
+  const created=await request(a.token,'action',{type:'create',name:'PRIVATE',kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Recon']}),q=created.data.state.squads[0],channel=(await request(a.token,'chat/create',{name:'Discussion privée',scope:'squad',squadId:q.id})).data.channel.id;
   await request(b.token,'action',{type:'join',squadId:q.id,slotId:q.slots[1].id});
   assert.ok((await request(b.token,'chat/channels')).data.channels.some(c=>c.id===channel));assert.ok(!(await request(c.token,'chat/channels')).data.channels.some(c=>c.id===channel));
   assert.equal((await request(c.token,'chat/messages?channelId='+encodeURIComponent(channel))).status,400);
@@ -40,7 +46,7 @@ test('Queued text rechecks membership; bounded history paginates and chat rate l
  const dir=await fs.mkdtemp(path.resolve(import.meta.dirname,'../artifacts/chat-')),store=new ChatStore(dir);await store.open();
  const state={players:[{id:'leader',admin:false},{id:'member',admin:false}],squads:[{id:'one',slots:[{playerId:'leader'},{playerId:'member'}]}]};
  let release;store.serialized(()=>new Promise(resolve=>release=resolve));await new Promise(resolve=>setImmediate(resolve));
- const pending=store.send(()=>state,'member',{channelId:'squad:one',text:'Cannot bypass leave'});state.squads[0].slots[1].playerId=null;release();await assert.rejects(pending,/inaccessible/);
+ store.db.channels.push({id:'private',name:'Private',scope:'squad',squadId:'one',custom:true});const pending=store.send(()=>state,'member',{channelId:'private',text:'Cannot bypass leave'});state.squads[0].slots[1].playerId=null;release();await assert.rejects(pending,/inaccessible/);
  for(let i=0;i<8;i++)await store.send(()=>state,'leader',{channelId:'general',text:'Message '+i});await assert.rejects(store.send(()=>state,'leader',{channelId:'general',text:'Too fast'}),/Attends/);
  store.db.messages.general=Array.from({length:60},(_,i)=>({id:'m'+i,sequence:i+1,text:'History'}));const page=store.list(state,'leader','general');assert.equal(page.messages.length,50);assert.equal(page.hasMore,true);assert.equal(store.list(state,'leader','general',page.messages[0].sequence).messages.length,10);
 });
@@ -56,7 +62,7 @@ test('Private media upload and mentions: real HTTP bytes, owner binding, publish
  try{
   const register=async name=>(await request(null,'auth/register',{name,password:'test-password',joinCode:'test-code'})).data;
   const a=await register('Admin'),b=await register('Member'),c=await register('Outside');
-  const made=await request(a.token,'action',{type:'create',name:'Private',kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Recon']}),q=made.data.state.squads[0],channel='squad:'+q.id;
+  const made=await request(a.token,'action',{type:'create',name:'Private',kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Recon']}),q=made.data.state.squads[0],channel=(await request(a.token,'chat/create',{name:'Discussion privée',scope:'squad',squadId:q.id})).data.channel.id;
   await request(b.token,'action',{type:'join',squadId:q.id,slotId:q.slots[1].id});
   assert.equal((await upload(c.token,channel,png)).status,400);assert.equal((await upload(b.token,'announcements',png)).status,400);assert.equal((await upload(a.token,channel,Buffer.from('<svg onload="evil()"></svg>'),'evil.svg')).status,400);
   assert.equal((await upload(a.token,channel,Buffer.alloc(25*1024*1024+1))).status,400);
