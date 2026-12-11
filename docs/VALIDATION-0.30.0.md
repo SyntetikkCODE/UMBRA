@@ -21,7 +21,7 @@ Les réglages ont une navigation par catégories : Voix, Transmission & écoute,
 - Régression manette à trois clients, en source et sur l'exécutable final : capture des trois communications maintenant dans Radio, actions personnalisées dans les réglages, maintien et relâchement en arrière-plan avec réception audio réelle. L'entrée manette physique est simulée dans ces tests, comme en 0.29.0.
 - Archive applicative comparée aux sources modifiées, CSS et notes ; manuel distribué et helper natif vérifiés. Contrôles publics et cohérence des 46 notes réussis.
 
-Traces : `artifacts/radio-all-results.txt`, `artifacts/personal-radio-vZxEIm`, `artifacts/personal-radio-9Wjzha`, `artifacts/gamepad-H9FPSU`, `artifacts/release-0300.json`.
+Traces : `artifacts/radio-all-results.txt`, `artifacts/personal-radio-vZxEIm`, `artifacts/personal-radio-9Wjzha`, `artifacts/gamepad-H9FPSU`, `artifacts/gamepad-Md9lP4`, `artifacts/release-0300.json`.
 
 ## Livraison
 
@@ -30,3 +30,9 @@ Le client et l'API passent en 0.30.0. Les données de comptes, squads, opératio
 Installeur : `HEXAGONE-Setup-0.30.0-win64.exe`, 118 742 711 octets. SHA-256 : `dcc17294dc6f944ce55cb3e9c4feab595d9fcd61d76228f7a7ef8bcf647f3d99`.
 
 Les appels multiples ont été vérifiés à quatre clients. La charge d'une soirée complète de plus de 40 joueurs n'a pas été mesurée dans cette validation.
+
+## Publication du 11 décembre 2026
+
+API activée après vérification de zéro joueur en vocal. Sauvegarde privée dans `/var/backups/hexagone/server-0.30.0-20261211` ; fichiers de comptes et de discussions inchangés pendant le redémarrage. Les 49 comptes, 7 squads et 0 opération présents sont conservés. Le bot reste sur 0.2.2 et répond prêt ; LiveKit conserve son PID 2053231.
+
+Installeur et site publiés. Les deux flux de mise à jour, les signatures de manifeste, les EXE directs, les redirections historiques, l'empreinte affichée et les 46 notes ont été vérifiés. Les sources sont publiées sur GitHub.
