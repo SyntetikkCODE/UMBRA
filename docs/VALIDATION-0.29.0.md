@@ -26,4 +26,6 @@ Livraison cliente uniquement. L'API 0.28.0 et le bot Discord 0.2.2 n'ont pas bes
 
 Installeur : `HEXAGONE-Setup-0.29.0-win64.exe`, 118 739 726 octets. SHA-256 : `2edf77aeb0c77430851471998f41e420211e0cc3ae410197f4aba0511cd6e6fb`.
 
+Publication du 11 décembre 2026 vérifiée : téléchargement, empreinte et 45 notes sur le site ; flux de mise à jour signé et EXE directs sur les domaines actuel et historique. Les redirections du site restent correctes. API et bot inchangés et disponibles ; LiveKit conserve son PID 2053231. Copie privée synchronisée et helper recompilé sans toucher aux données locales.
+
 Références des interfaces Windows : [XInputGetState](https://learn.microsoft.com/en-us/windows/win32/api/xinput/nf-xinput-xinputgetstate), [XINPUT_GAMEPAD](https://learn.microsoft.com/en-us/windows/win32/api/xinput/ns-xinput-xinput_gamepad), [joyGetPosEx](https://learn.microsoft.com/en-us/windows/win32/api/joystickapi/nf-joystickapi-joygetposex) et [JOYINFOEX](https://learn.microsoft.com/en-us/windows/win32/api/joystickapi/ns-joystickapi-joyinfoex).
