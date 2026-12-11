@@ -17,13 +17,15 @@ let startupError;
 let remote=null;
 let audioPreferences=null;
 let ptt;
+let gamepadInput;
+let stopGamepadCapture;
 let updates;
 let defaultAudio;
 let voiceOverlay;
 let voiceConnected=false;
 const captureSelection=require('./src/screen-capture.cjs').createCaptureSelection();
 const applicationAudio=require('./src/application-audio.cjs').createApplicationAudio({executable:app.isPackaged?path.join(process.resourcesPath,'HEX.AudioCapture.exe'):path.join(__dirname,'native/bin/HEX.AudioCapture.exe'),send:event=>{if(!win||win.isDestroyed())return false;win.webContents.send('capture:audio-data',event);return true;}});
-app.on('before-quit',()=>applicationAudio.stop());
+app.on('before-quit',()=>{applicationAudio.stop();ptt?.stop();gamepadInput?.dispose();});
 const {mediaPermissionCheck,mediaPermissionRequest}=require('./src/media-permissions.cjs');
 const withPreferences=state=>({...state,settings:{...defaultAudio,...(remote?audioPreferences:state.settings)}});
 
@@ -38,7 +40,7 @@ async function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('hex://app/')) e.preventDefault(); });
   win.webContents.on('render-process-gone',()=>{applicationAudio.stop();voiceOverlay?.clear();});
   win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)applicationAudio.stop();});
-  win.on('closed',()=>{applicationAudio.stop();voiceOverlay?.close();});
+  win.on('closed',()=>{stopGamepadCapture?.();ptt?.stop();applicationAudio.stop();voiceOverlay?.close();});
   try{await migrateOriginStorage(win);}catch(error){dialog.showErrorBox('HEXAGONE','Impossible de récupérer les anciens réglages. Tes données ont été conservées.');throw error;}
   win.once('ready-to-show', () => placement?win.showInactive():win.show());
   await win.loadURL('hex://app/index.html');
@@ -51,7 +53,9 @@ app.whenReady().then(async () => {
   voiceOverlay=require('./src/overlay.cjs').createVoiceOverlay({BrowserWindow,screen,dataDir:app.getPath('userData'),root:__dirname,changed:value=>{if(win&&!win.isDestroyed())win.webContents.send('overlay:changed',value);}});await voiceOverlay.open();
   const {Remote,serverUrl}=await import('./src/remote.mjs');
   const {createPtt}=require('./src/ptt.cjs');
-  ptt=createPtt(held=>{if(win&&!win.isDestroyed())win.webContents.send('voice:keys',held);});
+  const {GAMEPAD_KEYS}=await import('./src/gamepad-keys.mjs');
+  gamepadInput=require('./src/gamepad-input.cjs').createGamepadInput({keys:GAMEPAD_KEYS,executable:app.isPackaged?path.join(process.resourcesPath,'HEX.AudioCapture.exe'):path.join(__dirname,'native/bin/HEX.AudioCapture.exe')});
+  ptt=createPtt(held=>{if(win&&!win.isDestroyed())win.webContents.send('voice:keys',held);},undefined,gamepadInput);
   const preferencesFile=path.join(app.getPath('userData'),'connection.json');
   let saved={};try{saved=JSON.parse(await fs.readFile(preferencesFile,'utf8'));}catch{}
   audioPreferences={...defaultAudio,...(saved.audioPreferences||accounts.db?.state?.settings)};
@@ -128,7 +132,7 @@ app.whenReady().then(async () => {
     try{const r=remote?await remote.resume(savedSession.token):accounts.session(savedSession.userId);if(!remote)accounts.userId=savedSession.userId;r.state=withPreferences(r.state);return r;}
     catch(error){if(!remote||error.status===401)await remembered.clear();return null;}
   });
-  handle('auth:logout', async()=>{ptt.stop();voiceOverlay.clear();require('./src/taskbar-badge.cjs').setTaskbarBadge(win,nativeImage,{unread:0,mentions:0});await remembered.clear();if(remote)await remote.logout().catch(()=>{});else await accounts.logout();});
+  handle('auth:logout', async()=>{stopGamepadCapture?.();stopGamepadCapture=null;ptt.stop();voiceOverlay.clear();require('./src/taskbar-badge.cjs').setTaskbarBadge(win,nativeImage,{unread:0,mentions:0});await remembered.clear();if(remote)await remote.logout().catch(()=>{});else await accounts.logout();});
   for(const [name,route,post]of [['status','discord/link',false],['code','discord/link/start',true],['unlink','discord/link/remove',true]])handle('discord:'+name,()=>{if(!remote)throw new Error('La liaison Discord nécessite le serveur de la team.');return remote.request(route,post?{}:undefined);});
   handle('auth:tutorial', ()=>remote?remote.request('tutorial',{}):accounts.tutorialDone());
   handle('state:load', async()=>{const r=remote?await remote.request('state'):accounts.session();r.state=withPreferences(r.state);return r;});
@@ -183,6 +187,7 @@ app.whenReady().then(async () => {
   handle('voice:visit',squadId=>{if(!remote)throw new Error('Serveur partagé requis.');return remote.request('voice/visit',{squadId});});
   handle('voice:ptt-start',keys=>{if(!remote?.token)throw new Error('Connexion requise.');ptt.start(keys);return true;});
   handle('voice:ptt-stop',()=>{ptt.stop();return true;});
+  handle('voice:gamepad-capture',active=>{if(typeof active!=='boolean')throw new Error('Saisie invalide.');stopGamepadCapture?.();stopGamepadCapture=null;if(active){if(!(remote?remote.token:accounts.userId))throw new Error('Connexion requise.');stopGamepadCapture=gamepadInput.subscribe(event=>{if(win&&!win.isDestroyed())win.webContents.send('voice:gamepad',event);});}return true;});
   handle('chat:request',(method,data={})=>{
     if(!remote?.token)throw new Error('Le texte nécessite une connexion au serveur de la team.');
     if(method==='channels')return remote.request('chat/channels');

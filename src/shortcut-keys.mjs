@@ -1,5 +1,6 @@
+import {GAMEPAD_KEYS,gamepadLabel} from './gamepad-keys.mjs';
 const named=['Backspace','Tab','Enter','CapsLock','Escape','Space','PageUp','PageDown','End','Home','ArrowLeft','ArrowUp','ArrowRight','ArrowDown','Insert','Delete','Semicolon','Equal','Comma','Minus','Period','Slash','Backquote','BracketLeft','Backslash','BracketRight','Quote','Ctrl','CtrlRight','Alt','AltRight','Shift','ShiftRight','Meta','MetaRight','NumLock','ScrollLock','PrintScreen','NumpadMultiply','NumpadAdd','NumpadSubtract','NumpadDecimal','NumpadDivide','NumpadEnter'];
-export const SHORTCUT_KEYS=[...named,...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...'0123456789',...Array.from({length:24},(_,i)=>'F'+(i+1)),...Array.from({length:10},(_,i)=>'Numpad'+i),...Array.from({length:5},(_,i)=>'Mouse'+(i+1))];
+export const SHORTCUT_KEYS=[...named,...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...'0123456789',...Array.from({length:24},(_,i)=>'F'+(i+1)),...Array.from({length:10},(_,i)=>'Numpad'+i),...Array.from({length:5},(_,i)=>'Mouse'+(i+1)),...GAMEPAD_KEYS];
 const mouseLabels={Mouse1:'Clic gauche',Mouse2:'Clic droit',Mouse3:'Clic molette',Mouse4:'Souris 4 · Précédent',Mouse5:'Souris 5 · Suivant'};
 // DOM uses left=0, middle=1, right=2; native libuiohook uses left=1, right=2, middle=3.
 export function captureMouse(event){
@@ -17,4 +18,4 @@ export function validateKeys(keys){
  if(!keys||Object.keys(keys).length!==3||!['primary','leaders','broadcast'].every(k=>SHORTCUT_KEYS.includes(keys[k]))||new Set(Object.values(keys)).size!==3)throw new Error('Choisis trois touches différentes.');
  return keys;
 }
-export const prettyKey=key=>mouseLabels[key]||({Space:'Espace',Enter:'Entrée',Escape:'Échap',Backspace:'Retour arrière',Delete:'Suppr',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',CtrlRight:'Ctrl droit',AltRight:'Alt droit',Shift:'Maj',ShiftRight:'Maj droite',Meta:'Windows',MetaRight:'Windows droit'})[key]||key;
+export const prettyKey=key=>gamepadLabel(key)||mouseLabels[key]||({Space:'Espace',Enter:'Entrée',Escape:'Échap',Backspace:'Retour arrière',Delete:'Suppr',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',CtrlRight:'Ctrl droit',AltRight:'Alt droit',Shift:'Maj',ShiftRight:'Maj droite',Meta:'Windows',MetaRight:'Windows droit'})[key]||key;

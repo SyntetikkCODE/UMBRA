@@ -27,7 +27,7 @@ Les notes se maintiennent dans `src/release-notes.mjs`. `npm run build:notes` r�
 - Caméra et partage de fenêtre/écran, indicateurs En direct et réception à la demande dans le vocal actuel.
 - Diagnostic vocal local et raccourcis personnalisés (maintenir pour mute, micro, son, caméra, partage, départ, réglages).
 - Opérations, rassemblement en briefing et retour au vocal de squad.
-- Voix avec micro/sortie, niveaux, gate, détection et push-to-talk clavier/souris en arrière-plan.
+- Voix avec micro/sortie, niveaux, gate, détection et push-to-talk clavier, souris ou manette en arrière-plan.
 - Salons textuels, Markdown, pièces jointes, réponses, réactions et épingles.
 - Profils personnalisés, portraits et contours d’activité vocale.
 - Droits vérifiés par le serveur et comptes sans utilisateurs de démonstration.

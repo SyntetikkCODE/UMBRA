@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('desktop', {
   visitVoice: squadId => ipcRenderer.invoke('voice:visit',squadId),
   pttStart: keys => ipcRenderer.invoke('voice:ptt-start',keys),
   pttStop: () => ipcRenderer.invoke('voice:ptt-stop'),
+  gamepadCapture: active => ipcRenderer.invoke('voice:gamepad-capture',active),
+  onGamepad: callback => {const handler=(_,event)=>callback(event);ipcRenderer.on('voice:gamepad',handler);return ()=>ipcRenderer.removeListener('voice:gamepad',handler);},
   voiceActivity: (speaking,channel) => ipcRenderer.send('voice:activity',{speaking,channel}),
   voiceStatus: value => ipcRenderer.send('voice:status',value),
   onNetwork: callback => { const handler=(_,event)=>callback(event);ipcRenderer.on('network:event',handler);return ()=>ipcRenderer.removeListener('network:event',handler); },

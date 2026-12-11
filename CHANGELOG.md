@@ -4,6 +4,10 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.29.0 — Raccourcis à la manette (2026-12-11)
+
+- Les boutons de manette peuvent servir au push-to-talk, aux communications Leaders / Opération et aux raccourcis personnalisés. Configure-les dans Réglages → Raccourcis.
+
 ## 0.28.0 — Gestion des squads fixes (2026-12-10)
 
 - Les chefs peuvent modifier leur squad fixe : postes, nombre de places, affectations et adjoint.

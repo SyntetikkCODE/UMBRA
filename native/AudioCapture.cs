@@ -66,6 +66,7 @@ public static class AudioCapture {
  static volatile bool stopping;
  static void Check(int hr){if(hr<0)Marshal.ThrowExceptionForHR(hr);}
  [MTAThread] public static int Main(string[] args) {
+  if(args.Length==1&&args[0]=="--gamepad")return GamepadInput.Run();
   IAudioClient client=null;IAudioCaptureClient capture=null;IActivateAudioInterfaceAsyncOperation operation=null;IntPtr parameters=IntPtr.Zero;
   try {
    long handle;if(args.Length!=1||!long.TryParse(args[0],out handle)||handle<=0)throw new ArgumentException("Invalid window");

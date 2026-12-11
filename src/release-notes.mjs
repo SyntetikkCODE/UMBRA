@@ -3,6 +3,14 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.29.0",
+  "title": "Raccourcis à la manette",
+  "date": "2026-12-11",
+  "changes": [
+    "Les boutons de manette peuvent servir au push-to-talk, aux communications Leaders / Opération et aux raccourcis personnalisés. Configure-les dans Réglages → Raccourcis."
+  ]
+},
+{
   "version": "0.28.0",
   "title": "Gestion des squads fixes",
   "date": "2026-12-10",

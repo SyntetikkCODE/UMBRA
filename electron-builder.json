@@ -36,6 +36,10 @@
     {
       "from": "native/AudioCapture.cs",
       "to": "LICENCES/HEX-AudioCapture.cs"
+    },
+    {
+      "from": "native/GamepadInput.cs",
+      "to": "LICENCES/HEX-GamepadInput.cs"
     }
   ],
   "publish": [
