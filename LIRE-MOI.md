@@ -12,7 +12,8 @@ Téléchargement officiel : https://hexagone.lotus-order.fr/
 - Le sélecteur de partage sépare Applications et Écran entier. Applications s’ouvre par défaut ; choisis explicitement une source avant de partager. Le son de Windows est optionnel. Les médias restent dans le vocal actuel et s’arrêtent à sa sortie ou lors d’un déplacement.
 - Clique sur En direct ou sur l’icône caméra près du pseudo pour regarder le flux. Chaque membre du vocal peut partager ; les autres flux ne sont pas chargés automatiquement.
 - Escouades → Modèles : enregistrer une composition sans joueurs et la réutiliser. Les modèles restent sur ce PC, par compte et serveur.
-- Réglages → Raccourcis : ajouter une action, appuyer sur une touche clavier ou souris, puis Entrée. Les touches doivent être différentes ; les raccourcis sont actifs pendant la connexion au vocal.
+- Radio : régler les touches de communication, ou ajouter une liaison personnelle et choisir ses escouades. Les touches restent enregistrées même si une squad est supprimée.
+- Réglages → Raccourcis d’actions : ajouter une action, appuyer sur une touche clavier, souris ou manette, puis Entrée. Les touches doivent être différentes ; les raccourcis sont actifs pendant la connexion au vocal.
 
 Les comptes et messages partagés restent sur le serveur choisi. Aucun compte de démonstration n’est ajouté. Aucun enregistrement audio/vidéo n’est effectué par l’application.
 

@@ -25,6 +25,8 @@ Les notes se maintiennent dans `src/release-notes.mjs`. `npm run build:notes` r�
 - Escouades, postes prédéfinis ou personnalisés, chefs et adjoints.
 - Modèles de composition locaux par compte et serveur, sans copier les joueurs.
 - Caméra et partage de fenêtre/écran, indicateurs En direct et réception à la demande dans le vocal actuel.
+- Radio personnelle : touches persistantes pour appeler une ou plusieurs squads, avec destinataires modifiables chaque soir.
+- Réglages séparés par thème, dont une page dédiée à l’overlay.
 - Diagnostic vocal local et raccourcis personnalisés (maintenir pour mute, micro, son, caméra, partage, départ, réglages).
 - Opérations, rassemblement en briefing et retour au vocal de squad.
 - Voix avec micro/sortie, niveaux, gate, détection et push-to-talk clavier, souris ou manette en arrière-plan.

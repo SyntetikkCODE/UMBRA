@@ -1,0 +1,15 @@
+.settings-layout{grid-template-columns:205px minmax(0,1fr);gap:30px}
+.settings-nav{gap:16px;max-height:calc(100vh - 185px);overflow-y:auto;padding-right:5px;scrollbar-width:thin}
+.settings-nav-group{display:grid;gap:3px}.settings-nav-group>h3{margin:0 12px 5px;color:#777;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.settings-nav button{padding:9px 12px;font-size:11px;width:100%;border-left:2px solid transparent}.settings-nav button.active{border-left-color:var(--gold)}
+.settings-section-title{font-size:20px;font-weight:550;margin:0 0 22px}.settings-body>.panel{margin-bottom:18px}
+.radio-page{max-width:1100px}.radio-page .panel{margin-bottom:20px}.radio-page .panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.radio-page .settings-note{margin:0 0 15px}
+.radio-network-row,.personal-radio-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1fr) 120px minmax(145px,1fr);gap:14px;align-items:center;padding:17px 20px;border-top:1px solid var(--line)}
+.radio-network-row:first-child,.personal-radio-row:first-child{border-top:0}.radio-network-row{grid-template-columns:minmax(150px,1fr) 120px minmax(180px,1fr)}
+.radio-row-title{min-width:0}.radio-row-title>strong{display:block;font-size:13px;font-weight:550}.radio-row-title>small{display:block;color:var(--muted);font-size:10px;margin-top:5px;line-height:1.6}
+.radio-row-title .icon{width:15px;height:15px;color:var(--gold);margin-right:8px;vertical-align:-3px}.radio-network-row .radio-ptt,.personal-radio-row .radio-ptt{margin:0;min-height:36px;font-size:10px}
+.personal-radio-row .radio-targets{justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.radio-row-actions{display:flex;gap:6px;align-items:center}.radio-row-actions .radio-ptt{flex:1}.radio-row-actions>.ghost{padding:8px;min-width:30px}
+.radio-empty{padding:24px;color:var(--muted);font-size:12px}.radio-offline{color:var(--muted);font-size:11px;margin:12px 0}.radio-target-list{display:grid;gap:5px;max-height:42vh;overflow-y:auto;margin-top:14px}.radio-target-list .check{padding:10px 12px;margin:0;border:1px solid var(--line);border-radius:4px}.radio-target-list .check:has(input:checked){border-color:var(--gold);background:#4367a112}.radio-target-list small{margin-left:auto;color:var(--muted);font-size:10px}.radio-target-list h3{margin:14px 0 5px;font-size:11px;color:var(--muted)}
+.radio-ptt:not(:disabled),.shortcut-key,.radio-targets{transition:background-color .12s,border-color .12s,color .12s}
+@media(max-width:1250px){.personal-radio-row{grid-template-columns:minmax(100px,1fr) minmax(120px,1fr) 110px}.radio-row-actions{grid-column:2/4}.settings-layout{gap:18px;grid-template-columns:185px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.radio-page *{transition:none!important}}

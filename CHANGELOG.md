@@ -4,6 +4,12 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.30.0 — Radio personnelle et réglages (2026-12-11)
+
+- Crée tes liaisons radio pour appeler une ou plusieurs squads. Les touches restent enregistrées ; tu peux changer leurs destinataires chaque soir.
+- Les touches de communication se règlent désormais dans Radio.
+- Les réglages sont séparés par thème : voix, transmission, vidéo, sons, diagnostic et overlay.
+
 ## 0.29.0 — Raccourcis à la manette (2026-12-11)
 
 - Les boutons de manette peuvent servir au push-to-talk, aux communications Leaders / Opération et aux raccourcis personnalisés. Configure-les dans Réglages → Raccourcis.

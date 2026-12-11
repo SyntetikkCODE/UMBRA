@@ -12,7 +12,7 @@ function overlayBounds(area,corner,rows=0,extra=0,groups=0,position=null){
 function overlayPayload(value={}){
  const text=(value,max)=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f]/g,'').slice(0,max):'';
  const speakers=[],seen=new Set();
- for(const p of Array.isArray(value.speakers)?value.speakers.slice(0,100):[]){const id=text(p?.id,80),name=text(p?.name,32);if(!id||!name||seen.has(id)||!['primary','leaders','broadcast'].includes(p.channel))continue;seen.add(id);if(speakers.length<50)speakers.push({id,name,channel:p.channel,speaking:p.speaking===true,groupId:text(p.groupId,140)||'primary',groupLabel:text(p.groupLabel,64)});}
+ for(const p of Array.isArray(value.speakers)?value.speakers.slice(0,100):[]){const id=text(p?.id,80),name=text(p?.name,32);if(!id||!name||seen.has(id)||!['primary','leaders','broadcast','radio'].includes(p.channel))continue;seen.add(id);if(speakers.length<50)speakers.push({id,name,channel:p.channel,speaking:p.speaking===true,groupId:text(p.groupId,140)||'primary',groupLabel:text(p.groupLabel,64)});}
  return {connected:value.connected===true,label:text(value.label,64),muted:value.muted===true,deafened:value.deafened===true,speakers,extra:Math.max(0,seen.size-50)};
 }
 function overlayProfiles(value){return (Array.isArray(value)?value:[]).slice(0,100).filter(p=>typeof p?.id==='string'&&p.id.length<=80).map(p=>({id:p.id,picture:typeof p.picture==='string'&&p.picture.length<=400000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.picture)?p.picture:''}));}

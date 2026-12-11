@@ -35,7 +35,7 @@ export class Remote {
   ws.on('unexpected-response',(_,response)=>{response.resume();if(response.statusCode===401){this.close();this.onEvent({type:'sessionExpired'});}else ws.terminate();});
   ws.on('close',code=>{if(code===4001){this.close();this.onEvent({type:'sessionExpired'});return;}this.onEvent({type:'network',connected:false});if(!this.closed&&this.token)this.retry=setTimeout(()=>this.listen(),2000);});
  }
- activity(speaking,channel) {if(this.socket?.readyState===1)this.socket.send(JSON.stringify({type:'activity',speaking,channel}));}
+ activity(speaking,channel,channels) {if(this.socket?.readyState===1)this.socket.send(JSON.stringify({type:'activity',speaking,channel,channels}));}
  voiceStatus(value){this.voiceFlags=voiceState(value);if(this.socket?.readyState===1)this.socket.send(JSON.stringify({type:'voiceState',...this.voiceFlags}));}
  async logout() {this.closed=true;clearTimeout(this.retry);this.socket?.removeAllListeners();this.socket?.on('error',()=>{});this.socket?.terminate();try{if(this.token)await this.request('logout',{});}finally{this.close();}}
  close(){this.closed=true;clearTimeout(this.retry);this.socket?.removeAllListeners();this.socket?.on('error',()=>{});this.socket?.terminate();this.token=null;this.voiceFlags=voiceState();}

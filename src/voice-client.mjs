@@ -6,7 +6,7 @@ import {audioSettings,microphoneGraph,playbackVolume,primaryDestination,captureO
 import {VoiceSounds} from './voice-sounds.mjs';
 import {validateKeys,prettyKey} from './shortcut-keys.mjs';
 import {ParticipantVolumes,receivedAudioGraph} from './participant-volumes.mjs';
-import {validateBindings,nativeBindings} from './custom-shortcuts.mjs';
+import {validateBindings,validateRadioBindings,nativeBindings} from './custom-shortcuts.mjs';
 import {StreamAudioPreferences,streamGain} from './stream-audio.mjs';
 import {applicationAudio} from './application-audio.mjs';
 import {screenQuality,screenShareOptions} from './screen-quality.mjs';
@@ -21,9 +21,10 @@ export class VoiceClient {
   this.participantVolumes=new ParticipantVolumes();this.repairTasks=new Map();
   this.streamAudioPreferences=new StreamAudioPreferences();this.streamDucking=false;
   this.screenQuality='720p';try{const saved=localStorage.getItem('hex-screen-quality');if(saved)this.screenQuality=screenQuality(saved).id;}catch{}
-   this.keyLabels={};this.capturingKey=false;this.bindings=[];this.mediaBusy=false;this.mediaTracks=new Map();this.watching=new Set();this.cameraDevice='';this.lastLevelDb=null;this.onShortcut=()=>{};
+   this.keyLabels={};this.capturingKey=false;this.bindings=[];this.radioBindings=[];this.radioSquads=new Map();this.transmittingChannels=[];this.mediaBusy=false;this.mediaTracks=new Map();this.watching=new Set();this.cameraDevice='';this.lastLevelDb=null;this.onShortcut=()=>{};
    try{const preferences=JSON.parse(localStorage.getItem('hex-voice')||'{}');this.mode=preferences.mode==='ptt'?'ptt':'vad';this.keys=validateKeys({...this.keys,...preferences.keys});this.keyLabels=preferences.labels||{};}catch{}
   try{this.bindings=validateBindings(this.keys,JSON.parse(localStorage.getItem('hex-custom-shortcuts')||'[]'));}catch{}
+  try{this.radioBindings=validateRadioBindings(this.keys,this.bindings,JSON.parse(localStorage.getItem('hex-radio-shortcuts')||'[]'));}catch{}
   bridge.onPtt(held=>{const previous=this.nativeHeld;this.nativeHeld=held;this.applyTransmit();this.reportStatus();this.applyVolumes();for(const b of this.bindings)if(b.action!=='muteHold'&&held[b.id]&&!previous[b.id]&&!this.capturingKey)this.onShortcut(b.action);this.notify();});
  }
  get effectiveMuted(){return this.muted||this.bindings.some(b=>b.action==='muteHold'&&this.nativeHeld[b.id]);}
@@ -31,11 +32,15 @@ export class VoiceClient {
  get cameraEnabled(){return !!this.primaryRoom?.localParticipant.isCameraEnabled;}
  get screenEnabled(){return !!this.primaryRoom?.localParticipant.isScreenShareEnabled;}
  get quality(){return this.primaryRoom?.localParticipant.connectionQuality||'unknown';}
- get shortcutKeys(){return nativeBindings(this.keys,this.bindings,this.keyLabels);}
+ get shortcutKeys(){return nativeBindings(this.keys,this.bindings,this.keyLabels,this.radioBindings);}
  mediaParticipants(){const room=this.primaryRoom;if(!room)return [];return [room.localParticipant,...room.remoteParticipants.values()].map(p=>({id:p.identity,name:p.name||p.identity,local:p===room.localParticipant,screen:!!p.getTrackPublication(Track.Source.ScreenShare)&&!p.getTrackPublication(Track.Source.ScreenShare).isMuted,camera:!!p.getTrackPublication(Track.Source.Camera)&&!p.getTrackPublication(Track.Source.Camera).isMuted})).filter(p=>p.screen||p.camera);}
  watchMedia(id,source){this.watching.clear();if(id)this.watching.add(id+':'+source);this.updateSubscriptions();this.notify();}
  updateSubscriptions(){const room=this.primaryRoom;if(!room)return;for(const p of room.remoteParticipants.values())for(const publication of p.trackPublications.values()){const source=publication.source,subscribe=source===Track.Source.Microphone||this.watching.has(p.identity+':'+source)||source===Track.Source.ScreenShareAudio&&this.watching.has(p.identity+':'+Track.Source.ScreenShare);if(publication.isSubscribed!==subscribe)publication.setSubscribed(subscribe);}}
- async configureBindings(bindings){const next=validateBindings(this.keys,bindings),native=nativeBindings(this.keys,next,this.keyLabels);if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);localStorage.setItem('hex-custom-shortcuts',JSON.stringify(next));this.bindings=next;this.nativeHeld={};await this.applyTransmit();this.reportStatus();this.notify();}
+ async configureBindings(bindings){const next=validateBindings(this.keys,bindings),native=nativeBindings(this.keys,next,this.keyLabels,this.radioBindings);if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);localStorage.setItem('hex-custom-shortcuts',JSON.stringify(next));this.bindings=next;this.nativeHeld={};await this.applyTransmit();this.reportStatus();this.notify();}
+ setRadioSquads(squads){this.radioSquads=new Map(squads.map(q=>[q.id,q]));}
+ get radioTargets(){return [...new Set(this.radioBindings.flatMap(b=>b.squadIds))].filter(id=>this.radioSquads.has(id));}
+ async configureRadioBindings(bindings){const next=validateRadioBindings(this.keys,this.bindings,bindings);nativeBindings(this.keys,this.bindings,this.keyLabels,next);this.radioBindings=next;localStorage.setItem('hex-radio-shortcuts',JSON.stringify(next));this.nativeHeld={};this.pointerHeld={};await this.applyTransmit();if(this.enabled){await this.sync();if(!this.capturingKey)await this.bridge.pttStart(this.shortcutKeys);}this.notify();}
+ get transmitLabel(){return this.transmittingChannels.map(kind=>this.rooms.get(kind)?.channel.label).filter(Boolean).join(' + ')||this.label;}
  get label(){return this.rooms.get('primary')?.channel.label||'Vocal déconnecté';}
  setVolumeScope(scope){const players=this.participantVolumes.load(scope),streams=this.streamAudioPreferences.load(scope);if(players||streams)this.applyVolumes();}
  participantVolume(id){return this.participantVolumes.get(id);}
@@ -51,7 +56,7 @@ export class VoiceClient {
   if(!this.enabled)return;
   this.connecting=true;this.notify();
   try{
-   const plan=await this.bridge.voicePlan();
+   const plan=await this.bridge.voicePlan(this.radioTargets);
    if(!this.enabled)return;
    if(this.stream&&this.device!==this.settings.mic)await this.clearMedia();
     const capture=captureOptions(this.settings);
@@ -69,13 +74,13 @@ export class VoiceClient {
      const active=detected&&!!this.transmitting;
      this.speaking=active;
      this.updateStreamDucking();
-     if(active!==lastSpeaking||this.transmitting!==lastChannel||performance.now()-lastReport>650){lastSpeaking=active;lastChannel=this.transmitting;lastReport=performance.now();this.bridge.voiceActivity(active,this.transmitting||'primary');this.reportStatus();}
+     if(active!==lastSpeaking||this.transmittingChannels.join('|')!==lastChannel||performance.now()-lastReport>650){lastSpeaking=active;lastChannel=this.transmittingChannels.join('|');lastReport=performance.now();this.bridge.voiceActivity(active,this.transmitting||'primary',this.transmittingChannels);this.reportStatus();}
      if(active!==this.lastUiSpeaking){this.lastUiSpeaking=active;this.notify();}
      updateMicMeter(level,this.settings,this.vadPreview);
     };tick();this.frame=setInterval(tick,25);
    }
    const desired=new Map(plan.channels.map(c=>[c.kind,c]));
-   for(const[k,entry]of this.rooms)if(desired.get(k)?.room!==entry.channel.room||entry.room.state==='disconnected'){entry.disposing=true;clearTimeout(entry.recoverTimer);if(k==='primary'){this.ping.set(null);await this.stopVisualMedia();}await entry.track?.mute();await entry.room.disconnect();this.rooms.delete(k);}
+   for(const[k,entry]of this.rooms)if(desired.get(k)?.room!==entry.channel.room||desired.get(k)?.canPublish!==entry.channel.canPublish||desired.get(k)?.canSubscribe!==entry.channel.canSubscribe||entry.room.state==='disconnected'){entry.disposing=true;clearTimeout(entry.recoverTimer);if(k==='primary'){this.ping.set(null);await this.stopVisualMedia();}await entry.track?.mute();await entry.room.disconnect();this.rooms.delete(k);}
    for(const c of plan.channels){
     if(this.rooms.has(c.kind)){this.rooms.get(c.kind).channel=c;continue;}
     const room=new Room({adaptiveStream:false,dynacast:false,disconnectOnPageLeave:true,audioOutput:{deviceId:this.settings.output||''},publishDefaults:{audioPreset:AudioPresets.speech,dtx:true,red:true}});
@@ -98,7 +103,7 @@ export class VoiceClient {
     room.on(RoomEvent.Reconnecting,()=>{this.connecting=true;this.notify();});
     room.on(RoomEvent.Reconnected,()=>{this.connecting=false;this.applyTransmit();this.notify();});
     room.on(RoomEvent.Disconnected,()=>{if(c.kind==='primary'&&this.rooms.get(c.kind)===entry)this.stopVisualMedia().catch(()=>{});for(const received of entry.received.values()){received.graph.close();received.element.pause();received.element.srcObject=null;received.element.remove();received.attached.remove();}entry.received.clear();entry.elements.clear();if(this.enabled&&!entry.disposing){clearTimeout(entry.recoverTimer);entry.recoverTimer=setTimeout(()=>{if(this.enabled&&this.rooms.get(c.kind)===entry&&entry.room.state==='disconnected')this.sync(this.settings).catch(error=>{this.error=error.message;this.notify();});},250);}this.notify();});
-    await room.connect(plan.url,c.token,{autoSubscribe:c.kind!=='primary'});entry.ready=true;if(c.kind==='primary')this.updateSubscriptions();
+    await room.connect(plan.url,c.token,{autoSubscribe:c.kind!=='primary'&&c.canSubscribe!==false});entry.ready=true;if(c.kind==='primary')this.updateSubscriptions();
     if(!this.enabled){await room.disconnect();return;}
     if(c.canPublish){entry.track=new LocalAudioTrack(this.graph.stream.getAudioTracks()[0].clone(),undefined,true);await entry.track.mute();await room.localParticipant.publishTrack(entry.track,{source:Track.Source.Microphone,audioPreset:AudioPresets.speech,dtx:true,red:true});entry.published=true;}
    }
@@ -122,28 +127,31 @@ export class VoiceClient {
    }
   finally{this.connecting=false;this.reportStatus();this.notify();}
  }
- chosenChannel(){
-   if(!this.enabled||this.capturingKey||this.monitoring||this.effectiveMuted||this.deafened||this.networkDown||this.settings.inputVolume===0)return null;
+ chosenChannels(){
+  if(!this.enabled||this.capturingKey||this.monitoring||this.effectiveMuted||this.deafened||this.networkDown||this.settings.inputVolume===0)return [];
   const held=k=>this.nativeHeld[k]||this.pointerHeld[k];
-  if(held('broadcast')&&this.rooms.get('broadcast')?.track)return 'broadcast';
-  if(held('leaders')&&this.rooms.get('leaders')?.track)return 'leaders';
-  if((this.mode==='vad'&&this.voiceDetected||held('primary'))&&this.rooms.get('primary')?.track)return 'primary';return null;
+  if(held('broadcast')&&this.rooms.get('broadcast')?.track)return ['broadcast'];
+  if(held('leaders')&&this.rooms.get('leaders')?.track)return ['leaders'];
+  const heldRadios=this.radioBindings.filter(b=>held(b.id)),direct=[...new Set(heldRadios.flatMap(b=>b.squadIds.map(id=>'direct:'+id)))].filter(kind=>this.rooms.get(kind)?.track);
+  if(heldRadios.length)return direct;
+  if((this.mode==='vad'&&this.voiceDetected||held('primary'))&&this.rooms.get('primary')?.track)return ['primary'];return [];
  }
+ chosenChannel(){return this.chosenChannels()[0]||null;}
  applyTransmit(){
   const task=this.txQueue.catch(()=>{}).then(async()=>{
-   const chosen=this.chosenChannel();
-   await Promise.all([...this.rooms].filter(([k,e])=>k!==chosen&&e.track).map(([,e])=>e.track.mute()));
-   const entry=this.rooms.get(chosen);if(entry?.track&&entry.room.state==='connected')await entry.track.unmute();
-   this.transmitting=entry?.track&&!entry.track.isMuted?chosen:null;this.notify();
+   const chosen=new Set(this.chosenChannels());
+   await Promise.all([...this.rooms].filter(([k,e])=>!chosen.has(k)&&e.track).map(([,e])=>e.track.mute()));
+   await Promise.all([...chosen].map(async kind=>{const entry=this.rooms.get(kind);if(entry?.track&&entry.room.state==='connected')await entry.track.unmute();}));
+   this.transmittingChannels=[...chosen].filter(kind=>{const e=this.rooms.get(kind);return e?.track&&!e.track.isMuted;});this.transmitting=this.transmittingChannels[0]||null;this.notify();
   });this.txQueue=task;return task;
  }
  setPointer(channel,down){this.pointerHeld[channel]=down;this.applyTransmit();}
  releasePointers(){this.pointerHeld={};this.applyTransmit();}
  setMute(value){this.muted=value;this.applyTransmit();this.reportStatus();this.notify();}
  setDeafen(value){this.deafened=value;this.applyTransmit();this.applyAudioSettings();this.reportStatus();this.notify();}
-   keyLabel(kind){return this.keyLabels[kind]||prettyKey(this.keys[kind]);}
+   keyLabel(kind){const binding=this.radioBindings.find(b=>b.id===kind);return binding?.label||this.keyLabels[kind]||prettyKey(binding?.key||this.keys[kind]);}
    async configure({mode=this.mode,keys=this.keys,labels=this.keyLabels}={}){
-    if(!['ptt','vad'].includes(mode))throw new Error('Mode vocal invalide.');const native=nativeBindings(keys,this.bindings,labels);
+    if(!['ptt','vad'].includes(mode))throw new Error('Mode vocal invalide.');const native=nativeBindings(keys,this.bindings,labels,this.radioBindings);
     if(this.enabled&&!this.capturingKey)await this.bridge.pttStart(native);
     this.mode=mode;this.keys={...keys};this.keyLabels=Object.fromEntries(['primary','leaders','broadcast'].filter(k=>typeof labels[k]==='string'&&labels[k].length<=24).map(k=>[k,labels[k]]));
     localStorage.setItem('hex-voice',JSON.stringify({mode,keys:this.keys,labels:this.keyLabels}));await this.applyTransmit();this.notify();
@@ -181,7 +189,7 @@ export class VoiceClient {
   const leadersActive=!!this.rooms.get('leaders')?.room.activeSpeakers.some(p=>p.identity!==this.rooms.get('leaders')?.room.localParticipant.identity);this.leadersDucking=!!leadersActive&&this.settings.ducking;
   const output=kind=>kind==='stream'?(this.deafened?0:this.settings.outputVolume/100):playbackVolume(kind,this.settings,{deafened:this.deafened,leadersActive});
   for(const[k,e]of this.rooms)for(const el of e.elements)el.volume=splitOutputGain(output(el.dataset.voiceSource===Track.Source.ScreenShareAudio?'stream':k)).volume;
-  for(const [kind,e] of this.rooms)for(const received of e.received?.values()||[]){received.graph.setEar(this.settings[kind+'Ear']||'both');const id=received.element.dataset.voiceParticipant,isStream=received.source===Track.Source.ScreenShareAudio,gain=(isStream?streamGain(this.streamAudio(id),this.streamDucking):this.participantVolume(id)/100)*splitOutputGain(output(isStream?'stream':kind)).boost;received.graph.gain.gain.setTargetAtTime(gain,this.audioContext.currentTime,isStream?.08:.015);received.element.dataset.participantGain=String(gain);}
+  for(const [kind,e] of this.rooms)for(const received of e.received?.values()||[]){received.graph.setEar(this.settings[(kind.startsWith('direct:')?'leaders':kind)+'Ear']||'both');const id=received.element.dataset.voiceParticipant,isStream=received.source===Track.Source.ScreenShareAudio,gain=(isStream?streamGain(this.streamAudio(id),this.streamDucking):this.participantVolume(id)/100)*splitOutputGain(output(isStream?'stream':kind)).boost;received.graph.gain.gain.setTargetAtTime(gain,this.audioContext.currentTime,isStream?.08:.015);received.element.dataset.participantGain=String(gain);}
  }
  attachReceived(entry,track,source,id,name){
   // Explicit fresh elements avoid inheriting a recycled SDK element's state.
@@ -212,7 +220,7 @@ export class VoiceClient {
   if(this.frame)clearInterval(this.frame);this.frame=null;
   for(const e of this.rooms.values()){e.disposing=true;clearTimeout(e.recoverTimer);try{await e.track?.mute();await e.room.disconnect();}catch{}for(const el of e.elements)el.remove();}
   this.rooms.clear();this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.graph?.stream.getTracks().forEach(t=>t.stop());this.graph=null;this.voiceDetected=false;
-  if(this.audioContext)await this.audioContext.close().catch(()=>{});this.audioContext=null;this.transmitting=null;this.speaking=false;this.streamDucking=false;
+  if(this.audioContext)await this.audioContext.close().catch(()=>{});this.audioContext=null;this.transmitting=null;this.transmittingChannels=[];this.speaking=false;this.streamDucking=false;
  }
   async disconnect(){clearTimeout(this.recoveryTimer);this.syncPending=false;this.ping.stop();const joined=!!this.lastDestination;this.enabled=false;this.reportStatus();this.hooksStarted=false;this.nativeHeld={};this.pointerHeld={};this.lastDestination=null;this.presenceInitialized=false;this.presencePeers.clear();this.sounds.stop();if(joined)await this.sounds.play('leave');await this.clearMedia();await this.bridge.pttStop().catch(()=>{});this.bridge.voiceActivity(false,'primary');await this.bridge.voiceDisconnect().catch(()=>{});this.connecting=false;this.notify();}
 }

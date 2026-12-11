@@ -3,6 +3,16 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.30.0",
+  "title": "Radio personnelle et réglages",
+  "date": "2026-12-11",
+  "changes": [
+    "Crée tes liaisons radio pour appeler une ou plusieurs squads. Les touches restent enregistrées ; tu peux changer leurs destinataires chaque soir.",
+    "Les touches de communication se règlent désormais dans Radio.",
+    "Les réglages sont séparés par thème : voix, transmission, vidéo, sons, diagnostic et overlay."
+  ]
+},
+{
   "version": "0.29.0",
   "title": "Raccourcis à la manette",
   "date": "2026-12-11",

@@ -21,17 +21,17 @@ export async function startApi(config) {
  const rtc=new RoomServiceClient(config.livekitUrl,config.apiKey,config.apiSecret);
  const epoch=randomBytes(8).toString('hex'),namespace=config.namespace||'hex';
  const sessions=new Sessions(config.dataDir);await sessions.open(id=>accounts.db.accounts.some(a=>a.id===id));
- const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map();
+ const forced=new VoiceVisits(),forcedDestinations=forced.destinations,visits=new Map(),sockets=new Map(),issued=new Map(),activity=new Map(),voiceStates=new Map(),radioTargets=new Map();
  let stopping=false,revision=0,liveUsers=[],presenceBusy=false;
  const briefingCleanup=new BriefingCleanup(config.briefingEmptyGraceMs??10000);
  const roomAccess=new RoomAccess(),discord=new DiscordIntegration(accounts,{now:config.discordClock||(()=>new Date())}),discordEnabled=typeof config.discord?.secret==='string'&&/^[a-f0-9]{64}$/.test(config.discord.secret);
  const activeSquads=()=>new Set(liveUsers.flatMap(p=>p.channels.filter(c=>c.kind==='primary'&&c.squadId).map(c=>c.squadId)));
  async function confirmedBotSquads(){if(typeof config.discordActiveSquads==='function')return config.discordActiveSquads();const active=new Set();for(const room of await rtc.listRooms()){if(!room.name.startsWith(namespace+'-'))continue;const participants=await rtc.listParticipants(room.name);if(!participants.length)continue;for(const q of accounts.db.state?.squads||[])if(room.name.startsWith(namespace+'-squad-'+q.id+'-'))active.add(q.id);for(const o of accounts.db.state?.operations||[])if(room.name.startsWith(namespace+'-brief-'+o.id+'-'))for(const id of o.briefingSquadIds)active.add(id);}return active;}
- const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:(state.players.find(p=>p.id===id)?.admin||belongsToSquad(state,visit,id))&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess});};
+ const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:(state.players.find(p=>p.id===id)?.admin||belongsToSquad(state,visit,id))&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess,radioTargets:radioTargets.get(id)||[]});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
  const snapshot=id=>{const session=accounts.session(id);return {...session,state:{...session.state,settings:{mic:'',squadVolume:85,leadersVolume:100,ducking:true}},revision,onlineIds:online(),voiceUsers:liveUsers,voiceStates:[...voiceStates].map(([userId,value])=>({userId,...value}))};};
- const issue=async(id,remember=false,passwordVersion=accounts.session(id).passwordVersion)=>{if(accounts.session(id).passwordVersion!==passwordVersion)throw new Error('Session expirée. Reconnecte-toi.');const token=await sessions.issue(id,remember,passwordVersion);clearVoice(id);for(const ws of sockets.get(id)||[])ws.close(4001,'session replaced');return {token,...snapshot(id)};};
+ const issue=async(id,remember=false,passwordVersion=accounts.session(id).passwordVersion)=>{if(accounts.session(id).passwordVersion!==passwordVersion)throw new Error('Session expirée. Reconnecte-toi.');const token=await sessions.issue(id,remember,passwordVersion);radioTargets.delete(id);clearVoice(id);for(const ws of sockets.get(id)||[])ws.close(4001,'session replaced');return {token,...snapshot(id)};};
  const identifyToken=token=>{const id=sessions.identify(token);if((sessions.values.get(sessionKey(token)).passwordVersion||0)!==accounts.session(id).passwordVersion)throw new Error('Session expirée. Reconnecte-toi.');return id;};
  const identify=req=>identifyToken((req.headers.authorization||'').replace(/^Bearer /,''));
  const send=(ws,payload)=>{if(ws.readyState===1)ws.send(JSON.stringify(payload));};
@@ -75,7 +75,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.28.0',discordEnabled,needsRegistration:accounts.status().needsRegistration});
+   if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'0.30.0',discordEnabled,needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');
@@ -146,7 +146,7 @@ export async function startApi(config) {
    if(req.method==='POST'&&route==='/tutorial'){await accounts.tutorialDone(id);return reply(200,{ok:true});}
    if(req.method==='POST'&&route==='/logout'){
     const token=req.headers.authorization.slice(7);await sessions.revoke(token);for(const ws of sockets.get(id)||[])ws.close(4001,'logout');
-    for(const c of allowed(id))try{await rtc.removeParticipant(c.room,id);}catch{}if(forced.clear(id)){await reconcile();voiceMoved();}return reply(200,{ok:true});
+    for(const c of allowed(id))try{await rtc.removeParticipant(c.room,id);}catch{}radioTargets.delete(id);if(forced.clear(id)){await reconcile();voiceMoved();}return reply(200,{ok:true});
    }
    if(req.method==='GET'&&route==='/admin/invite'){accounts.admin(id);return reply(200,{joinCode:config.joinCode});}
    if(req.method==='POST'&&route==='/voice/presence'){await refreshPresence();return reply(200,{ok:true});}
@@ -162,22 +162,25 @@ export async function startApi(config) {
     if(body.squadId)visits.set(id,body.squadId);else visits.delete(id);const forcedChanged=forced.clear(id);await reconcile();if(forcedChanged)voiceMoved();return reply(200,{ok:true});
    }
    if(req.method==='GET'&&route==='/voice/plan'){
+    const targets=JSON.parse(new URL(req.url,'http://localhost').searchParams.get('radioSquads')||'[]');
+    if(!Array.isArray(targets)||targets.length>accounts.db.state.squads.length||targets.some(q=>typeof q!=='string'||!accounts.db.state.squads.some(s=>s.id===q)))throw new Error('Escouades radio invalides.');
+    const next=[...new Set(targets)];if(JSON.stringify(next)!==JSON.stringify(radioTargets.get(id)||[])){radioTargets.set(id,next);await reconcile();}
     await reconcileQueue;
     const channels=allowed(id),p=accounts.db.state.players.find(p=>p.id===id);
     for(const c of channels)if(c.kind==='primary'&&c.operationId)briefingCleanup.touch(c.operationId);
     for(const c of channels){
      forced.record(accounts.db.state,id,c,{namespace,epoch,roomAccess});
      const token=new AccessToken(config.apiKey,config.apiSecret,{identity:id,name:p.name,ttl:120});
-     token.addGrant({room:c.room,roomJoin:true,canSubscribe:true,canPublish:c.canPublish,canPublishData:false,canPublishSources:c.kind==='primary'?[TrackSource.MICROPHONE,TrackSource.CAMERA,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]:[TrackSource.MICROPHONE],canUpdateOwnMetadata:false});
+     token.addGrant({room:c.room,roomJoin:true,canSubscribe:c.canSubscribe!==false,canPublish:c.canPublish,canPublishData:false,canPublishSources:c.kind==='primary'?[TrackSource.MICROPHONE,TrackSource.CAMERA,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]:[TrackSource.MICROPHONE],canUpdateOwnMetadata:false});
      c.token=await token.toJwt();if(!issued.has(id))issued.set(id,new Set());issued.get(id).add(c.room);
     }
     return reply(200,{url:config.publicVoiceUrl,channels,visitSquadId:visits.get(id)||null});
    }
-   if(req.method==='POST'&&route==='/voice/disconnect'){for(const c of allowed(id))try{await rtc.removeParticipant(c.room,id);}catch{}if(forced.clear(id)){await reconcile();voiceMoved();}clearVoice(id);activity.delete(id);broadcast({type:'activity',userId:id,speaking:false});return reply(200,{ok:true});}
+   if(req.method==='POST'&&route==='/voice/disconnect'){for(const c of allowed(id))try{await rtc.removeParticipant(c.room,id);}catch{}radioTargets.delete(id);if(forced.clear(id)){await reconcile();voiceMoved();}clearVoice(id);activity.delete(id);broadcast({type:'activity',userId:id,speaking:false});return reply(200,{ok:true});}
    return reply(404,{error:'Route introuvable.'});
   }catch(error){reply(error.message.includes('Session')?401:400,{error:error.message});}
  });
- const wss=new WebSocketServer({noServer:true,maxPayload:2048});
+ const wss=new WebSocketServer({noServer:true,maxPayload:16384});
  server.on('upgrade',(req,socket,head)=>{
   try{if(new URL(req.url,'http://localhost').pathname!=='/events')throw new Error('Route');const id=identify(req);wss.handleUpgrade(req,socket,head,ws=>{ws.userId=id;ws.authToken=(req.headers.authorization||'').slice(7);wss.emit('connection',ws);});}
   catch{socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');socket.destroy();}
@@ -185,7 +188,7 @@ export async function startApi(config) {
  wss.on('connection',ws=>{
   const id=ws.userId;if(!sockets.has(id))sockets.set(id,new Set());sockets.get(id).add(ws);ws.alive=true;
   ws.on('pong',()=>ws.alive=true);notify();
-  ws.on('message',raw=>{try{if(identifyToken(ws.authToken)!==id)return;const m=JSON.parse(raw);if(m.type==='voiceState'){const value=voiceState(m),last=voiceStates.get(id);if(JSON.stringify(value)!==JSON.stringify(last)){voiceStates.set(id,value);broadcast({type:'voiceState',userId:id,...value});}if(value.muted&&activity.get(id)?.speaking){activity.get(id).speaking=false;broadcast({type:'activity',userId:id,speaking:false});}return;}if(m.type!=='activity')return;const permitted=!voiceStates.get(id)?.muted&&allowed(id).some(c=>c.kind===m.channel&&c.canPublish&&liveUsers.some(p=>p.id===id&&p.channels.some(t=>t.room===c.room)));const speaking=m.speaking===true&&permitted;const last=activity.get(id);activity.set(id,{speaking,channel:m.channel,at:Date.now()});if(last?.speaking!==speaking||last?.channel!==m.channel)broadcast({type:'activity',userId:id,speaking,channel:m.channel});}catch{}});
+  ws.on('message',raw=>{try{if(identifyToken(ws.authToken)!==id)return;const m=JSON.parse(raw);if(m.type==='voiceState'){const value=voiceState(m),last=voiceStates.get(id);if(JSON.stringify(value)!==JSON.stringify(last)){voiceStates.set(id,value);broadcast({type:'voiceState',userId:id,...value});}if(value.muted&&activity.get(id)?.speaking){activity.get(id).speaking=false;broadcast({type:'activity',userId:id,speaking:false});}return;}if(m.type!=='activity')return;const requested=Array.isArray(m.channels)?m.channels:[m.channel],channels=allowed(id).filter(c=>requested.includes(c.kind)&&c.canPublish&&liveUsers.some(p=>p.id===id&&p.channels.some(t=>t.room===c.room))).map(c=>c.kind);const speaking=m.speaking===true&&!voiceStates.get(id)?.muted&&channels.length>0,channel=channels[0]||m.channel;const last=activity.get(id);activity.set(id,{speaking,channel,channels,at:Date.now()});if(last?.speaking!==speaking||JSON.stringify(last?.channels)!==JSON.stringify(channels))broadcast({type:'activity',userId:id,speaking,channel,channels});}catch{}});
   ws.on('close',()=>{sockets.get(id)?.delete(ws);if(!sockets.get(id)?.size){clearVoice(id);activity.delete(id);broadcast({type:'activity',userId:id,speaking:false});}if(!stopping)notify();});
  });
  let heartbeatAt=Date.now(),presenceAt=0;

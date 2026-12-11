@@ -180,7 +180,7 @@ app.whenReady().then(async () => {
   handle('capture:audio-stop',id=>applicationAudio.stop(id));
   handle('network:configure',async url=>{if(url)url=canonicalServerUrl(serverUrl(url));if(!remote&&url)audioPreferences=accounts.db?.state?.settings||audioPreferences||defaultAudio;ptt.stop();await remembered.clear();setRemote(url);await saveConnection();return {shared:!!remote,url:remote?.base||''};});
   handle('network:invite',()=>{if(!remote)throw new Error('Connexion au serveur requise.');return remote.request('admin/invite');});
-  handle('voice:plan',()=>{if(!remote)throw new Error('Connecte-toi à un serveur partagé pour utiliser le vocal.');return remote.request('voice/plan');});
+  handle('voice:plan',(squadIds=[])=>{if(!remote)throw new Error('Connecte-toi à un serveur partagé pour utiliser le vocal.');if(!Array.isArray(squadIds)||squadIds.length>512||squadIds.some(id=>typeof id!=='string'||id.length>80))throw new Error('Escouades radio invalides.');return remote.request('voice/plan?radioSquads='+encodeURIComponent(JSON.stringify(squadIds)));});
   handle('voice:disconnect',async()=>{ptt.stop();voiceOverlay.clear();if(remote?.token)try{await remote.request('voice/disconnect',{});}catch{}return true;});
   handle('voice:presence',()=>remote?remote.request('voice/presence',{}):true);
   handle('voice:move',value=>{if(!remote)throw new Error('Serveur partagé requis.');return remote.request('voice/move',value);});
@@ -201,7 +201,7 @@ app.whenReady().then(async () => {
     if(method==='openLink'){const url=new URL(data.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('Lien invalide.');return shell.openExternal(url.href);}
     throw new Error('Action textuelle invalide.');
   });
-  ipcMain.on('voice:activity',(event,data)=>{guard(event);remote?.activity(data.speaking===true,data.channel);});
+  ipcMain.on('voice:activity',(event,data)=>{guard(event);remote?.activity(data.speaking===true,data.channel,data.channels);});
   ipcMain.on('voice:status',(event,data)=>{guard(event);voiceConnected=data?.connected===true;remote?.voiceStatus(data);});
   ipcMain.on('voice:overlay',(event,data)=>{guard(event);if(!remote?.token)return voiceOverlay.clear();voiceOverlay.update(data);});
   ipcMain.on('voice:overlay-profiles',(event,data)=>{guard(event);if(remote?.token)voiceOverlay.profiles(data);});
