@@ -27,6 +27,18 @@ export class DiscordIntegration{
   data.links=data.links.filter(l=>l.playerId!==player.id);data.links.push({discordId,playerId:player.id});data.codes=data.codes.filter(c=>c.playerId!==player.id&&c.expires>now);db.discordIntegration=data;await this.accounts.commit(db);this.failures.delete(discordId);return {playerId:player.id,name:player.name};
  });}
  unlink(userId){return this.accounts.serialized(async()=>{this.accounts.session(userId);const db=structuredClone(this.accounts.db),data=metadata(db);data.links=data.links.filter(l=>l.playerId!==userId);data.codes=data.codes.filter(c=>c.playerId!==userId);db.discordIntegration=data;await this.accounts.commit(db);return {linked:false};});}
+ resetDay({day}){return this.accounts.serialized(async()=>{
+  validateDay(day);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le nettoyage quotidien accompagne le message à partir de 10 h, heure de Paris.');
+  const db=structuredClone(this.accounts.db),data=metadata(db),state=db.state;
+  if(data.dailyResets?.[day])return {changed:false,removed:0,at:data.dailyResets[day].at};
+  // Keep squads already prepared for the new evening, including when an
+  // interaction reached the API just before the scheduler posted the message.
+  const today=new Set(data.nights[day]?.squadIds||[]),removed=state.squads.filter(q=>q.formation!=='fixed'&&!today.has(q.id)),ids=new Set(removed.map(q=>q.id));
+  const operationLinks=state.operations.filter(o=>o.squadIds.some(id=>ids.has(id))).map(o=>({id:o.id,squadIds:[...o.squadIds],briefingSquadIds:[...o.briefingSquadIds]}));
+  state.squads=state.squads.filter(q=>!ids.has(q.id));for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!ids.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!ids.has(id));}
+  const at=this.now().toISOString();data.dailyResets={...data.dailyResets,[day]:{at,squads:removed,operationLinks}};db.discordIntegration=data;
+  validateState(state);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le créneau du nettoyage quotidien est terminé.');await this.accounts.commit(db);return {changed:true,removed:removed.length,at};
+ });}
  finalize({day,signups=[]}){return this.accounts.serialized(async()=>{
   validateDay(day);if(parisClock(this.now()).day!==day||nightPhase(day,this.now())!=='locked')throw new Error('L’opération est créée à partir de 20 h 30, heure de Paris.');
   const db=structuredClone(this.accounts.db),data=metadata(db),state=db.state;

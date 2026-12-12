@@ -16,6 +16,7 @@ export class HexagoneClient{
  constructor(base,secret,{fetcher=fetch}={}){const url=new URL(base);if(url.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(url.hostname))throw new Error('Le bot doit joindre l’API par son adresse locale.');this.base=base.replace(/\/$/,'')+'/integrations/discord/bot/';this.secret=secret;this.fetcher=fetcher;}
  async request(route,body){let response;try{response=await this.fetcher(this.base+route,{method:body===undefined?'GET':'POST',redirect:'error',headers:{Authorization:'Bot '+this.secret,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});}catch{throw new Error('HEXAGONE ne répond pas. Ton inscription reste enregistrée.');}const data=await response.json();if(!response.ok)throw new Error(data.error||'Synchronisation HEXAGONE refusée.');return data;}
  snapshot(){return this.request('snapshot');}
+ resetDay(day){return this.request('daily-reset',{day});}
  claim(discordId,code){return this.request('claim',{discordId,code});}
  sync(payload){return this.request('sync',payload);}
  finalize(day,signups=[]){return this.request('finalize',{day,signups});}

@@ -8,6 +8,7 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 - Sur Discord, les Squad Leads choisissent leurs joueurs avec « Gérer mes joueurs ». À 20 h 30, les joueurs restants sont regroupés en infanterie sans chef, puis ajoutés à l’opération de 21 h.
 - Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C.
+- À 10 h, le bot supprime les anciennes squads temporaires avant d’envoyer les disponibilités. Les squads fixes sont conservées.
 
 ## 0.30.0 — Radio personnelle et réglages (2026-12-11)
 

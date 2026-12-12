@@ -97,3 +97,9 @@ Les squads reprises manuellement sont protégées. Les anciennes temporaires du 
 Le token du bot et les secrets d'intégration doivent rester dans une configuration privée hors du dépôt. Ne pas les envoyer dans le chat. Le bot n'a pas besoin de la permission Administrateur ni d'un accès au contenu de toutes les discussions pour les fonctionnalités prévues.
 
 Références : [composants Discord](https://docs.discord.com/developers/components/reference), [interactions et signatures](https://docs.discord.com/developers/interactions/receiving-and-responding).
+
+## Nettoyage quotidien — bot 0.3.1
+
+Juste avant le nouveau message de 10 h (Paris), le bot demande une remise à zéro des anciennes squads temporaires, y compris celles créées ou modifiées dans l’app. Les squads fixes et les squads du bot déjà préparées pour la soirée du jour restent en place. Les opérations perdent les références aux squads supprimées. Les comptes, profils, liaisons Discord et messages sont conservés. Une archive privée des squads retirées est gardée côté serveur.
+
+La transaction est effectuée une seule fois par jour. Une panne ou un redémarrage ne supprime pas les squads créées après ce nettoyage. Une publication déjà confirmée ou retrouvée ne déclenche aucun nettoyage rétroactif. Si l’API refuse le nettoyage, le bot attend avant d’envoyer le message.
