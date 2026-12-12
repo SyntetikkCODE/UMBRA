@@ -17,3 +17,11 @@ Traces : `artifacts/daily-cleanup-all-tests.txt`, `artifacts/discord-cleanup-tes
 Livraison côté API et bot. L'application Windows et le flux d'installation restent en 0.31.0 ; aucun installeur publié n'est remplacé. La note du nettoyage est ajoutée à l'entrée du jour sur le site et GitHub ; les clients déjà installés conservent leurs notes embarquées jusqu'à une prochaine mise à jour cliente.
 
 Le message du 12 décembre ayant déjà été envoyé, la mise en service ne supprime pas les squads en cours. Le premier nettoyage réel accompagnera le prochain nouveau message quotidien. Le déclenchement réel de ce prochain cycle n'est pas encore observé ; le comportement est validé avec une horloge contrôlée.
+
+## Mise en service du 12 décembre 2026
+
+API activée dans `0.31.0-discord-031` et bot dans `0.3.1-20261212`, sans joueur en vocal. Sauvegardes privées : `/var/backups/hexagone/server-discord-031-20261212` et `/var/backups/hexagone/bot-0.3.1-20261212`. Les fichiers des comptes et discussions sont restés identiques pendant le redémarrage : 48 comptes, 7 squads et 0 opération conservés. LiveKit conserve son PID 2053231.
+
+Contrôle après démarrage : bot prêt, même message quotidien, toutes les squads présentes avant le déploiement toujours présentes, aucun nettoyage rétroactif. Le nouvel endpoint répond avec le refus attendu pour une date passée. Cette vérification utilise une sélection de champs côté serveur pour ne pas afficher le contenu des sauvegardes privées.
+
+Notes du site et de GitHub actualisées. Les deux flux signés et téléchargements directs restent ceux de 0.31.0 ; leur signature, empreinte et lien ont été revérifiés. Aucun installeur existant n'a été remplacé.
