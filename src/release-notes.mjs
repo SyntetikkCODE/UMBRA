@@ -9,7 +9,8 @@ export const RELEASE_NOTES=[
   "changes": [
     "Sur Discord, les Squad Leads choisissent leurs joueurs avec « Gérer mes joueurs ». À 20 h 30, les joueurs restants sont regroupés en infanterie sans chef, puis ajoutés à l’opération de 21 h.",
     "Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C.",
-    "À 10 h, le bot supprime les anciennes squads temporaires avant d’envoyer les disponibilités. Les squads fixes sont conservées."
+    "À 10 h, le bot supprime les anciennes squads temporaires avant d’envoyer les disponibilités. Les squads fixes sont conservées.",
+    "Sur Discord, le bouton « En retard » signale une arrivée après 21 h, avec une heure estimée facultative. Les leaders peuvent sélectionner ces joueurs."
   ]
 },
 {

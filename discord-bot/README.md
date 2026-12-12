@@ -103,3 +103,9 @@ Références : [composants Discord](https://docs.discord.com/developers/componen
 Juste avant le nouveau message de 10 h (Paris), le bot demande une remise à zéro des anciennes squads temporaires, y compris celles créées ou modifiées dans l’app. Les squads fixes et les squads du bot déjà préparées pour la soirée du jour restent en place. Les opérations perdent les références aux squads supprimées. Les comptes, profils, liaisons Discord et messages sont conservés. Une archive privée des squads retirées est gardée côté serveur.
 
 La transaction est effectuée une seule fois par jour. Une panne ou un redémarrage ne supprime pas les squads créées après ce nettoyage. Une publication déjà confirmée ou retrouvée ne déclenche aucun nettoyage rétroactif. Si l’API refuse le nettoyage, le bot attend avant d’envoyer le message.
+
+## Arrivée en retard — bot 0.3.2
+
+Le bouton « En retard » ouvre une inscription avec le type de squad, le rôle et la disponibilité à 21 h. L’heure d’arrivée est facultative (Paris). Le marqueur RETARD apparaît dans l’attente, dans le menu des candidats et dans la liste des membres, y compris après affectation. Un retard n’empêche pas un Squad Lead de sélectionner la personne avant le verrouillage habituel de 20 h 30.
+
+« Participer / Modifier » reprend le statut enregistré ; choisir « Présent à 21 h » retire le retard et son heure sans retirer la personne de sa squad. Le champ interne `late` conserve son sens historique (inscription après le verrouillage) ; `delayed` et `arrivalTime` portent l’arrivée après 21 h.

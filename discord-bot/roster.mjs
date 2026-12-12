@@ -1,3 +1,4 @@
+import {arrivalTime} from './attendance.mjs';
 import {randomUUID} from 'node:crypto';
 import {PREDEFINED_ROLES} from '../src/roles.mjs';
 import {nightPhase,parisClock,validateDay} from './schedule.mjs';
@@ -24,7 +25,7 @@ export function createNight(day){validateDay(day);return {version:1,day,revision
 export function validateNight(night){
  if(!night||night.version!==1||!Number.isSafeInteger(night.revision)||night.revision<0||!Array.isArray(night.signups)||night.signups.length>300||!Array.isArray(night.squads)||night.squads.length>50)fail('Soirée invalide.');validateDay(night.day);
  const users=new Set(),ids=new Set(),leaders=new Set(),slotIds=new Set();
- for(const p of night.signups){if(!text(p.discordId)||users.has(p.discordId)||!SQUAD_TYPES.includes(p.type)||!role(p.role)||!Number.isFinite(Date.parse(p.joinedAt))||typeof p.late!=='boolean')fail('Inscription invalide.');users.add(p.discordId);}
+ for(const p of night.signups){if(!text(p.discordId)||users.has(p.discordId)||!SQUAD_TYPES.includes(p.type)||!role(p.role)||!Number.isFinite(Date.parse(p.joinedAt))||typeof p.late!=='boolean'||p.delayed!==undefined&&typeof p.delayed!=='boolean'||p.arrivalTime!==undefined&&(typeof p.arrivalTime!=='string'||arrivalTime(p.arrivalTime)!==p.arrivalTime))fail('Inscription invalide.');users.add(p.discordId);}
  for(const q of night.squads){
   if(!text(q.id)||ids.has(q.id)||!text(q.name,40)||!SQUAD_TYPES.includes(q.type)||!text(q.leaderDiscordId)||leaders.has(q.leaderDiscordId)||!Array.isArray(q.slots)||q.slots.length<1||q.slots.length>16||!Number.isFinite(Date.parse(q.createdAt)))fail('Squad invalide.');ids.add(q.id);leaders.add(q.leaderDiscordId);
   for(const slot of q.slots){if(!text(slot.id)||slotIds.has(slot.id)||!role(slot.role))fail('Poste invalide.');slotIds.add(slot.id);}
@@ -53,7 +54,8 @@ export function changeNight(night,action,actor,now=new Date()){
  if(action.type==='signup'){
   if(!SQUAD_TYPES.includes(action.squadType)||!role(action.role))fail('Type de squad ou rôle invalide.');
   if(!locked&&owned&&(owned.type!==action.squadType||owned.slots[0].role!==action.role))fail('Modifie ta squad pour changer le poste de son chef.');
-  const signup={discordId:actor.discordId,type:action.squadType,role:action.role,joinedAt:existing?.joinedAt||stamp,late:locked};
+  if(action.delayed!==undefined&&typeof action.delayed!=='boolean')fail('Disponibilité invalide.');const delayed=action.delayed??existing?.delayed??false;
+  const signup={discordId:actor.discordId,type:action.squadType,role:action.role,joinedAt:existing?.joinedAt||stamp,late:locked,delayed,arrivalTime:delayed?arrivalTime(action.arrivalTime??existing?.arrivalTime??''):''};
   if(existing)Object.assign(existing,signup);else next.signups.push(signup);
  }else if(action.type==='withdraw'){
   next.signups=next.signups.filter(p=>p.discordId!==actor.discordId);
@@ -67,7 +69,7 @@ export function changeNight(night,action,actor,now=new Date()){
   const desired=[action.leaderRole,...action.roles],slots=desired.map((r,i)=>({id:q?.slots[i]?.role===r?q.slots[i].id:randomUUID(),role:r}));
   const values={name:action.name.trim(),type:action.squadType,slots};
   if(q)Object.assign(q,values);else{if(next.squads.length>=50)fail('50 squads maximum.');next.squads.push({id:randomUUID(),leaderDiscordId:actor.discordId,createdAt:stamp,...values});}
-  const signup={discordId:actor.discordId,type:action.squadType,role:action.leaderRole,joinedAt:existing?.joinedAt||stamp,late:false};if(existing)Object.assign(existing,signup);else next.signups.push(signup);
+  const signup={discordId:actor.discordId,type:action.squadType,role:action.leaderRole,joinedAt:existing?.joinedAt||stamp,late:false,delayed:existing?.delayed===true,arrivalTime:existing?.arrivalTime||''};if(existing)Object.assign(existing,signup);else next.signups.push(signup);
  }else if(action.type==='selectPlayer'||action.type==='unselectPlayer'){
   const q=next.squads.find(q=>q.id===action.squadId);if(!q||q.leaderDiscordId!==actor.discordId||actor.canLead!==true)fail('Seul le Squad Lead de cette squad peut choisir ses joueurs.');
   const slot=q.slots.slice(1).find(t=>t.id===action.slotId);if(!slot)fail('Poste indisponible.');
