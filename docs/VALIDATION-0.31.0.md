@@ -26,6 +26,14 @@ La lecture globale suit les appuis et relâchements. Une combinaison nécessite 
 - Régression manette sur l'exécutable final : capture dans Radio, communications et actions personnalisées, maintien et relâchement. L'entrée physique manette est simulée ; la réception audio passe par LiveKit local.
 - Sources des raccourcis, modèle et notes comparés à l'ASAR, version 0.31.0 vérifiée. Contrôles publics et cohérence des 47 notes réussis.
 
-Traces : `artifacts/031-all-tests.txt`, `artifacts/personal-radio-UME9Py`, `artifacts/release-0310.json`.
+Traces : `artifacts/031-all-tests.txt`, `artifacts/personal-radio-UME9Py`, `artifacts/personal-radio-cwrnrl`, `artifacts/gamepad-yM9lhe`, `artifacts/release-0310.json`.
 
 Installeur : `HEXAGONE-Setup-0.31.0-win64.exe`, 118 743 567 octets. SHA-256 : `de67fa4404ffe2da34fd50ce15f6db0507cb70e0a0e7325e0101be9529e44b1f`.
+
+## Publication du 12 décembre 2026
+
+API 0.31.0 et bot 0.3.0 activés sans joueur en vocal. Sauvegardes privées : `/var/backups/hexagone/server-0.31.0-20261212` et `/var/backups/hexagone/bot-0.3.0-20261212`. Les fichiers des comptes et discussions sont restés identiques pendant le redémarrage de l'API : 49 comptes, 10 squads et 1 opération conservés. LiveKit conserve son PID 2053231.
+
+Vérification réelle du bot : service prêt, 2 inscrits et 1 squad pour ce jour, affectation confirmée conservée, même identifiant de message quotidien et présence du bouton « Gérer mes joueurs » dans le message existant. Aucun renvoi du message quotidien n'a été effectué. Le regroupement de 20 h 30 est couvert par les tests avec horloge contrôlée ; son exécution réelle du soir n'est pas encore observée.
+
+Installeur et site publiés, flux signés et téléchargements directs vérifiés sur les deux domaines, redirections historiques et 47 notes cohérentes. Sources publiées sur GitHub.
