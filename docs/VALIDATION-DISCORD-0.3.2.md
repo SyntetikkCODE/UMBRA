@@ -17,3 +17,9 @@ Les champs du formulaire respectent les limites de la [référence officielle de
 Traces : `artifacts/discord-delay-all-tests.txt`, `artifacts/discord-delay-focused.txt`.
 
 Livraison du bot seulement. Le client Windows 0.31.0, l'API et LiveKit restent sur leurs versions actuelles. La note est ajoutée au site et à GitHub sans remplacement d'un installeur publié. Les notes embarquées dans les clients existants seront reprises lors d'une prochaine livraison cliente.
+
+## Mise en service du 12 décembre 2026
+
+Bot activé dans `/opt/hexagone-discord/releases/0.3.2-20261212`. Sauvegarde privée préalable : `/var/backups/hexagone/bot-0.3.2-20261212`. Service prêt ; le bouton En retard est présent dans le message du jour vérifié par l'API Discord. L'identifiant du message reste inchangé, les quatre inscriptions et les affectations précédentes sont conservées. Le message est actualisé par le chemin habituel sans nouveau ping.
+
+L'API reste sur `0.31.0-discord-031`, sans redémarrage. LiveKit conserve son PID 2053231. Notes du site et de GitHub actualisées ; les deux flux signés, liens d'installeur et 47 notes restent cohérents. Copie privée synchronisée avec les sources publiées.
