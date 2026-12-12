@@ -18,12 +18,13 @@ export class HexagoneClient{
  snapshot(){return this.request('snapshot');}
  claim(discordId,code){return this.request('claim',{discordId,code});}
  sync(payload){return this.request('sync',payload);}
- finalize(day){return this.request('finalize',{day});}
+ finalize(day,signups=[]){return this.request('finalize',{day,signups});}
 }
 export const COMMANDS=[
  {name:'hex-lier',description:'Lier mon compte HEXAGONE',options:[{type:3,name:'code',description:'Code créé dans HEXAGONE → Réglages → Mon compte → Compte Discord',required:true,min_length:24,max_length:80}]},
  {name:'hex-dispo',description:'Indiquer ou modifier ma disponibilité pour ce soir'},
  {name:'hex-squad',description:'Squad Lead : créer ou modifier ma squad du soir'},
  {name:'hex-retirer',description:'Retirer ma disponibilité pour ce soir'},
- {name:'hex-figer',description:'Staff : arrêter les affectations automatiques du soir'}
+ {name:'hex-figer',description:'Staff : fermer le choix des joueurs du soir'},
+ {name:'hex-joueurs',description:'Squad Lead : choisir ou retirer les joueurs de ma squad'}
 ];

@@ -30,11 +30,12 @@ function squadFields(squad,plan,names,emojis){
 export function dailyMessage(night,now=new Date(),{names=new Map(),emojis={},notify=false}={}){
  const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,plan=night.visiblePlan||night.appliedPlan||{squads:[],assignments:[]};
  const summary=SQUAD_TYPES.map(type=>type+' **'+night.signups.filter(p=>p.type===type&&!p.late).length+'**').join(' · ');
- const description=(locked?'Squads figées · les changements se font dans HEXAGONE.':'Inscris-toi pour ce soir. Affectations jusqu’à **20 h 30**.')+(night.operation?'\n**'+clean(night.operation.name)+'** · départ à **21 h**.':'')+'\n'+summary;
+ const description=(locked?'Squads figées · les changements se font dans HEXAGONE.':'Inscris-toi pour ce soir. Les Squad Leads choisissent leurs joueurs jusqu’à **20 h 30**.')+(night.operation?'\n**'+clean(night.operation.name)+'** · départ à **21 h**.':'')+'\n'+summary;
  const pages=[[]];let size=0;for(const field of [...waitingFields(night,plan,names,emojis),...plan.squads.flatMap(q=>squadFields(q,plan,names,emojis))]){const length=field.name.length+field.value.length;if(size+length>5400||pages.at(-1).length>=25){pages.push([]);size=0;}pages.at(-1).push(field);size+=length;}
  const index=Math.max(0,Math.min(pages.length-1,Number.isSafeInteger(night.displayPage)?night.displayPage:0));
  const components=[{type:1,components:[button('hex:'+night.day+':signup',locked?'Présence tardive':'Participer / Modifier',1,expired),button('hex:'+night.day+':withdraw','Me retirer',2,expired),button('hex:'+night.day+':squad','Créer / Modifier ma squad',2,locked),button('hex:'+night.day+':status','Mon affectation',2,expired),button('hex:'+night.day+':link-form','Lier mon compte',2,expired)]}];
  if(pages.length>1)components.push({type:1,components:[button('hex:'+night.day+':page-prev','◀',2,index===0||expired),button('hex:'+night.day+':page-next','▶',2,index===pages.length-1||expired)]});
+ components.push({type:1,components:[button('hex:'+night.day+':players','Gérer mes joueurs',1,locked)]});
  return {content:'@everyone',allowed_mentions:{parse:notify?['everyone']:[],users:[],roles:[],replied_user:false},embeds:[{title:'Qui joue ce soir ?',description:description+(pages.length>1?'\nPage '+(index+1)+'/'+pages.length:''),color:0x6486ae,fields:pages[index],footer:{text:marker(night.day)}}],components};
 }
 export function squadModal(day,draft){

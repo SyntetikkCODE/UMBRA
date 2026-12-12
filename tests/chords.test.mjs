@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {captureKey,captureMouse,validShortcut,validateKeys,prettyKey} from '../src/shortcut-keys.mjs';import {nativeBindings} from '../src/custom-shortcuts.mjs';
+const require=createRequire(import.meta.url),{createPtt}=require('../src/ptt.cjs'),{UiohookKey}=require('uiohook-napi');
+test('Keyboard and mouse chord capture, canonical validation and squared aliases share radio and utility bindings',()=>{
+ assert.deepEqual(captureKey({code:'Digit1',key:'1',altKey:true}),{key:'Alt+1',label:'Alt + 1'});assert.deepEqual(captureKey({code:'KeyC',key:'c',ctrlKey:true}),{key:'Ctrl+C',label:'Ctrl + C'});assert.equal(captureMouse({button:3,ctrlKey:true}).key,'Ctrl+Mouse4');assert.equal(prettyKey('Ctrl+Shift+F8'),'Ctrl + Maj + F8');
+ for(const key of ['Alt+1','Ctrl+C','Ctrl+Alt+Shift+Meta+F8','Ctrl+Alt','Ctrl+Mouse4'])assert.ok(validShortcut(key));for(const key of ['Alt+Ctrl+C','Ctrl+Ctrl+C','A+B','Ctrl++C','Ctrl+Unknown'])assert.ok(!validShortcut(key));
+ validateKeys({primary:'Ctrl+C',leaders:'Alt+1',broadcast:'F10'});assert.equal(nativeBindings({primary:'Alt+Backquote',leaders:'F9',broadcast:'F10'},[],{primary:'Alt + ²'}).primary,'Alt+Quote');assert.throws(()=>nativeBindings({primary:'Alt+Quote',leaders:'F9',broadcast:'F10'},[{id:'custom_a',action:'toggleMute',key:'Alt+Backquote',label:'Alt + ²'}]),/déjà/);
+});
+test('Native chords work in either press order, ignore repeats and never trigger a bare key after the modifier is released',()=>{
+ const hook=new EventEmitter(),sent=[];hook.start=()=>{};hook.stop=()=>{};const ptt=createPtt(s=>sent.push(s),hook),emit=(key,down)=>hook.emit(down?'keydown':'keyup',{keycode:UiohookKey[key]});ptt.start({primary:'Alt+1',leaders:'Ctrl+C',broadcast:'F10',custom_bare:'1'});
+ emit('AltRight',true);emit('1',true);assert.equal(sent.at(-1).primary,true);assert.equal(sent.at(-1).custom_bare,false);const n=sent.length;emit('1',true);assert.equal(sent.length,n);emit('AltRight',false);assert.equal(sent.at(-1).primary,false);assert.equal(sent.at(-1).custom_bare,false);emit('1',false);emit('1',true);assert.equal(sent.at(-1).custom_bare,true);emit('1',false);
+ emit('C',true);emit('CtrlRight',true);assert.equal(sent.at(-1).leaders,true);emit('C',false);assert.equal(sent.at(-1).leaders,false);emit('CtrlRight',false);ptt.stop();
+});

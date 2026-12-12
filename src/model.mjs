@@ -38,7 +38,8 @@ export function validateState(s) {
       if (!str(slot.id,80) || slotIds.has(slot.id) || !str(slot.role,32)) fail('Poste invalide.'); slotIds.add(slot.id);
       if (slot.playerId !== null) { if (!ids.has(slot.playerId) || assigned.has((q.formation??'temporary')+'|'+slot.playerId)) fail('Un joueur ne peut occuper qu’une place par type de squad.'); assigned.add((q.formation??'temporary')+'|'+slot.playerId); }
     }
-    if(q.leaderId===null){if(q.slots.some(t=>t.playerId)||q.deputyId!==null)fail('Une escouade occupée doit avoir un chef.');}
+    if(q.awaitingLeader!==undefined&&typeof q.awaitingLeader!=='boolean')fail('Statut de commandement invalide.');
+    if(q.leaderId===null){if(q.slots.some(t=>t.playerId)&&!(q.awaitingLeader===true&&q.formation==='temporary')||q.deputyId!==null)fail('Une escouade occupée doit avoir un chef.');}
     else if (!ids.has(q.leaderId) || !q.slots.some(t => t.playerId === q.leaderId)) fail('Le chef doit appartenir à l’escouade.');
     if (q.deputyId !== null && (q.deputyId === q.leaderId || !q.slots.some(t => t.playerId === q.deputyId))) fail('Adjoint invalide.');
   }
@@ -74,7 +75,7 @@ export function reduce(state, action) {
     case 'join': {
       requireSquad(); if (membership(s,me,q.formation??'temporary')) fail('Quitte d’abord ton autre squad de ce type.');
       if(!canChooseSlot(s,q))fail('Les affectations d’une squad fixe sont réservées au chef ou aux admins.');
-      const slot = q.slots.find(t=>t.id===action.slotId); if (!slot || slot.playerId) fail('Cette place n’est plus disponible.'); slot.playerId=me;if(q.leaderId===null)q.leaderId=me;break;
+      const slot = q.slots.find(t=>t.id===action.slotId); if (!slot || slot.playerId) fail('Cette place n’est plus disponible.'); slot.playerId=me;if(q.leaderId===null&&!q.awaitingLeader)q.leaderId=me;break;
     }
     case 'moveSlot': {
       requireSquad();if(!belongsToSquad(s,q.id))fail('Tu dois appartenir à cette escouade pour changer de poste.');
@@ -106,7 +107,7 @@ export function reduce(state, action) {
     }
     case 'assign': {
       manage(); const slot=q.slots.find(t=>t.id===action.slotId); if(!slot || slot.playerId) fail('Place indisponible.');
-      if(!s.players.some(p=>p.id===action.playerId) || membership(s,action.playerId,q.formation??'temporary')) fail('Joueur indisponible.'); slot.playerId=action.playerId;if(q.leaderId===null)q.leaderId=action.playerId;break;
+      if(!s.players.some(p=>p.id===action.playerId) || membership(s,action.playerId,q.formation??'temporary')) fail('Joueur indisponible.'); slot.playerId=action.playerId;if(q.leaderId===null&&!q.awaitingLeader)q.leaderId=action.playerId;break;
     }
     case 'remove': {
       manage(); if(q.leaderId===action.playerId){if(q.slots.some(t=>t.playerId&&t.playerId!==action.playerId))fail('Transfère d’abord le commandement.');q.leaderId=null;}

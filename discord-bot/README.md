@@ -53,9 +53,11 @@ Le message quotidien contient toutes les squads confirmées dans HEXAGONE, chacu
 
 Le nouveau message quotidien mentionne `@everyone`. Les modifications, changements de page et reprises après redémarrage restent silencieux. Le guide de liaison de compte apparaît uniquement dans son formulaire. Les émojis appartiennent à l'application Discord et reprennent les icônes de `assets/role-icons.mjs` ; leurs PNG sont conservés dans `discord-bot/assets/roles/`.
 
-Les inscrits sans affectation confirmée apparaissent en tête du panneau avec leur rôle et leur type. Ils rejoignent automatiquement une squad créée ou agrandie dès qu'un poste compatible se libère. Les joueurs déjà correctement placés restent dans leur squad ; les demandes incompatibles restent en attente.
+Les inscrits sans affectation confirmée apparaissent en tête du panneau avec leur rôle et leur type. Ils restent en attente tant qu’un Squad Lead ne les sélectionne pas. Le bouton « Gérer mes joueurs » permet de choisir un poste et un joueur, ou de retirer un membre ; les candidats sont triés par nom et paginés par 25. Les préférences sont affichées, mais le chef choisit le poste.
 
 Le panneau reflète la composition réelle dans HEXAGONE, y compris les ajouts manuels à une squad préparée par le bot. La protection des modifications du staff empêche leur écrasement automatique ; elle ne masque pas les joueurs déjà placés. Un poste manquant est indiqué dans l'attente, avec son rôle précis : le type de squad seul ne suffit pas à affecter un inscrit à un autre rôle.
+
+À 20 h 30, les inscrits encore sans squad temporaire sont regroupés en infanterie, sans chef. Le staff pourra nommer un chef dans HEXAGONE. Les comptes non liés restent en attente ; les joueurs déjà affectés ne sont pas déplacés. La limite de 16 joueurs impose plusieurs squads de renforts si nécessaire.
 
 À partir de 20 h 30, le service demande à l'API de créer une opération `OP JJ/MM/AAAA 21:00`, programmée à 21 h, heure de Paris. L'API y inscrit les squads temporaires préparées par le bot qui sont encore présentes et disponibles. Les squads déjà dans une autre opération sont laissées en place ; aucune opération vide n'est créée. La création est enregistrée pour éviter les doublons après redémarrage et n'est pas rejouée si un admin supprime ensuite l'opération. Le briefing n'est pas ouvert automatiquement.
 

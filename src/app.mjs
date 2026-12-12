@@ -655,7 +655,7 @@ function chooseSlot(q){
 async function shortcutForm(kind,binding){
  const personal=kind==='personal';let candidate=null;
  await voice.captureShortcut(true);
- showDialog('Choisir un raccourci',`${personal?`<label class="field"><span>Nom de la liaison</span><input id="radio-name" maxlength="48" value="${escape(binding?.name||'Radio '+(voice.radioBindings.length+1))}" required></label>`:!kind?`<label class="field"><span>Action</span><select id="shortcut-action">${SHORTCUT_ACTIONS.map(([id,label])=>`<option value="${id}" ${binding?.action===id?'selected':''}>${escape(label)}</option>`).join('')}</select></label>`:''}<p class="dialog-description">Appuie sur une touche, un bouton de souris ou de manette. Valide avec Entrée. Échap annule.</p><label class="field"><span>Touche ou bouton</span><input id="shortcut-capture" readonly placeholder="Touche ou bouton…" autofocus></label><p id="shortcut-hint" class="subtext">Le micro est suspendu pendant la saisie.</p>`,'Enregistrer',async()=>{
+ showDialog('Choisir un raccourci',`${personal?`<label class="field"><span>Nom de la liaison</span><input id="radio-name" maxlength="48" value="${escape(binding?.name||'Radio '+(voice.radioBindings.length+1))}" required></label>`:!kind?`<label class="field"><span>Action</span><select id="shortcut-action">${SHORTCUT_ACTIONS.map(([id,label])=>`<option value="${id}" ${binding?.action===id?'selected':''}>${escape(label)}</option>`).join('')}</select></label>`:''}<p class="dialog-description">Appuie sur une touche ou une combinaison (Alt + 1, Ctrl + C…). Souris et manette sont aussi acceptées. Valide avec Entrée. Échap annule.</p><label class="field"><span>Touche ou bouton</span><input id="shortcut-capture" readonly placeholder="Touche ou bouton…" autofocus></label><p id="shortcut-hint" class="subtext">Le micro est suspendu pendant la saisie.</p>`,'Enregistrer',async()=>{
   if(!candidate)throw new Error('Appuie sur une touche ou un bouton avant de valider.');
   if(personal){const item={id:binding?.id||'radio_'+uid(),name:$('#radio-name').value.trim(),...candidate,squadIds:binding?.squadIds||[]};await voice.configureRadioBindings(binding?voice.radioBindings.map(b=>b.id===binding.id?item:b):[...voice.radioBindings,item]);}else if(kind){const keys={...voice.keys,[kind]:candidate.key};validateBindings(keys,voice.bindings);await voice.configure({keys,labels:{...voice.keyLabels,[kind]:candidate.label}});}else{const item={id:binding?.id||'custom_'+uid(),action:$('#shortcut-action').value,...candidate};const bindings=binding?voice.bindings.map(b=>b.id===binding.id?item:b):[...voice.bindings,item];await voice.configureBindings(bindings);}render();toast('Raccourci enregistré.');
  });
@@ -664,9 +664,9 @@ async function shortcutForm(kind,binding){
  input.onmousedown=e=>{e.preventDefault();e.stopPropagation();input.focus();select(captureMouse(e));};
  for(const type of ['mouseup','auxclick','contextmenu'])input.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();});
  input.onkeydown=e=>{
-  if(e.key==='Escape'){e.preventDefault();modal.close();return;}
+  if(e.key==='Escape'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey){e.preventDefault();modal.close();return;}
   e.preventDefault();if(e.repeat)return;
-  if(e.key==='Enter'&&candidate){$('#dialog-form').requestSubmit();return;}
+  if(e.key==='Enter'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey&&candidate){$('#dialog-form').requestSubmit();return;}
   select(captureKey(e));
  };
  let closed=false;

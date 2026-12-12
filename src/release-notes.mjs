@@ -3,6 +3,15 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.31.0",
+  "title": "Squads sur Discord et raccourcis",
+  "date": "2026-12-12",
+  "changes": [
+    "Sur Discord, les Squad Leads choisissent leurs joueurs avec « Gérer mes joueurs ». À 20 h 30, les joueurs restants sont regroupés en infanterie sans chef, puis ajoutés à l’opération de 21 h.",
+    "Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C."
+  ]
+},
+{
   "version": "0.30.0",
   "title": "Radio personnelle et réglages",
   "date": "2026-12-11",

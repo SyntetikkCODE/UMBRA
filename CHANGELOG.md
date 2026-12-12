@@ -4,6 +4,11 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.31.0 — Squads sur Discord et raccourcis (2026-12-12)
+
+- Sur Discord, les Squad Leads choisissent leurs joueurs avec « Gérer mes joueurs ». À 20 h 30, les joueurs restants sont regroupés en infanterie sans chef, puis ajoutés à l’opération de 21 h.
+- Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C.
+
 ## 0.30.0 — Radio personnelle et réglages (2026-12-11)
 
 - Crée tes liaisons radio pour appeler une ou plusieurs squads. Les touches restent enregistrées ; tu peux changer leurs destinataires chaque soir.
