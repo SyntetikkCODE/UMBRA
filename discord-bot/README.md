@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le client et l'API 0.27.0 sont publiés. Le salon et le rôle Squad Lead sont configurés ; le message quotidien et les interactions signées sont opérationnels. Les premiers comptes liés et inscriptions ont été observés. La répartition complète d'une soirée et le prochain passage à 20 h 30 restent à valider avec les joueurs.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.4.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -16,8 +16,7 @@ Le bot est actif sur le VPS depuis le 10 décembre 2026. Le client et l'API 0.27
 - Chaque jour, un message de disponibilités est prévu à 10 h, fuseau `Europe/Paris`.
 - Un joueur choisit un type et un rôle. Les quatre types sont INFANTERIE, TANK, FOB et RECON. Les valeurs techniques des rôles restent celles de HEXAGONE, avec leurs libellés actuels dans Discord.
 - Un membre ayant le rôle Discord Squad Lead ouvre une squad : nom, type, son poste et les autres postes souhaités. Les postes peuvent être répétés, avec 16 places maximum, chef compris. Il ouvre au plus une squad par soirée.
-- Une inscription antérieure à la création des squads reste en attente, puis reçoit un poste compatible dès qu'une squad l'offre.
-- Le bot choisit la squad, mais ne change ni le type ni le rôle demandés par le joueur. Les places compatibles existantes sont conservées ; les nouvelles inscriptions vont vers les squads compatibles les moins remplies.
+- Les inscrits restent en attente jusqu’à leur sélection par un Squad Lead. Le chef choisit le joueur et le poste ; aucune affectation automatique avant 20 h 30.
 - Les squads sont ouvertes par leurs chefs. Le bot n'invente pas automatiquement une seconde squad d'infanterie au seuil de 8 joueurs dans ce fonctionnement révisé.
 - Les squads préparées sont temporaires. Les fixes sont conservées. Un joueur déjà dans une temporaire gérée manuellement reste en attente au lieu d'être retiré de sa squad par le bot.
 - À 20 h 30 exactement, le plan est figé sur le dernier état confirmé par HEXAGONE. Les présences et retraits tardifs peuvent être enregistrés dans Discord, sans modifier ce plan dans l'app. Le staff peut figer plus tôt.
@@ -109,3 +108,26 @@ La transaction est effectuée une seule fois par jour. Une panne ou un redémarr
 Le bouton « En retard » ouvre une inscription avec le type de squad, le rôle et la disponibilité à 21 h. L’heure d’arrivée est facultative (Paris). Le marqueur RETARD apparaît dans l’attente, dans le menu des candidats et dans la liste des membres, y compris après affectation. Un retard n’empêche pas un Squad Lead de sélectionner la personne avant le verrouillage habituel de 20 h 30.
 
 « Participer / Modifier » reprend le statut enregistré ; choisir « Présent à 21 h » retire le retard et son heure sans retirer la personne de sa squad. Le champ interne `late` conserve son sens historique (inscription après le verrouillage) ; `delayed` et `arrivalTime` portent l’arrivée après 21 h.
+
+## Tableau de bord web — bot 0.4.0
+
+Disponible sur `/bot/`, avec les comptes **administrateurs HEXAGONE existants**. Le bot lit le fichier de comptes de l’API ; il n’écrit pas de compte et n’utilise pas les sessions de l’application. Les modules Accueil, Tickets et Vocaux temporaires sont annoncés « À venir » : aucune automatisation DraftBot n’est remplacée à ce stade.
+
+Les pages disponibles montrent les données réelles : état du service, soirée du jour, inscrits, retards, attente et squads. La configuration permet d’activer ou de suspendre la publication quotidienne de 10 h ; elle ne supprime pas le message déjà envoyé. Le journal conserve les connexions et modifications faites depuis ce tableau de bord, jusqu’à 500 événements. Ce n’est pas un journal historique de toutes les actions Discord.
+
+Ajouter à la configuration privée du bot :
+
+```json
+"dashboard": {
+  "enabled": true,
+  "url": "https://hexagone.lotus-order.fr/bot/",
+  "accountsDir": "/CHEMIN/PRIVE/DES/COMPTES/HEXAGONE",
+  "trustProxy": true
+}
+```
+
+`accountsDir` est le `dataDir` privé de l’API et doit contenir `hex-accounts.json`. Le service doit pouvoir le lire ; ne pas exposer ce dossier par Nginx. `trustProxy` accepte `X-Real-IP` uniquement depuis un proxy local qui écrase cet en-tête. Le bot reste lié à `127.0.0.1`. Inclure `dashboard/nginx.conf` dans le serveur HTTPS correspondant, puis tester et recharger Nginx. La règle fournit sa propre CSP : la page de téléchargement interdit le JavaScript par défaut.
+
+Sessions web distinctes en mémoire, expiration de 12 h, cookie HttpOnly/Secure/SameSite Strict. Le redémarrage du bot déconnecte seulement le tableau de bord. Un compte supprimé, un mot de passe réinitialisé ou un retrait des droits admin invalide son accès au prochain appel. Les écritures vérifient l’origine, un jeton CSRF et la révision des réglages. Elles passent dans la file du bot et préservent les secrets de la configuration. Les réglages et le journal utilisent des fichiers privés et des remplacements atomiques. Aucun identifiant de session n’est placé dans le stockage du navigateur.
+
+Tests : `node --test tests/dashboard.test.mjs` et `node tests/dashboard-ui.mjs` (Chrome sans fenêtre, comptes et configuration temporaires isolés). Le second vérifie aussi la conservation du focus, des réglages non enregistrés et du défilement lors des actualisations.

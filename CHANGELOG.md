@@ -10,6 +10,7 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 - Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C.
 - À 10 h, le bot supprime les anciennes squads temporaires avant d’envoyer les disponibilités. Les squads fixes sont conservées.
 - Sur Discord, le bouton « En retard » signale une arrivée après 21 h, avec une heure estimée facultative. Les leaders peuvent sélectionner ces joueurs.
+- Le tableau de bord web du bot est ouvert aux admins HEXAGONE : suivi de la soirée, publication quotidienne et journal. L’accueil, les tickets et les vocaux temporaires viendront ensuite.
 
 ## 0.30.0 — Radio personnelle et réglages (2026-12-11)
 
