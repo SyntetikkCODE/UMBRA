@@ -15,7 +15,7 @@ export class Controller{
  actor(interaction){
   if(interaction.application_id!==this.config.applicationId||interaction.guild_id!==this.config.guildId||!snowflake(interaction.member?.user?.id))throw new Error('Cette interaction n’est pas autorisée ici.');
   const member=interaction.member,roles=Array.isArray(member.roles)?member.roles:[],permissions=/^\d+$/.test(member.permissions||'')?BigInt(member.permissions):0n;
-  const value={discordId:member.user.id,canLead:roles.includes(this.config.squadLeadRoleId),staff:!!(permissions&8n)||roles.some(id=>(this.config.staffRoleIds||[]).includes(id))};this.roles.set(value.discordId,{canLead:value.canLead,at:this.now().getTime()});return value;
+  const value={discordId:member.user.id,canLead:roles.includes(this.config.squadLeadRoleId),staff:!!(permissions&8n)||roles.some(id=>(this.adminRoles?.()||this.config.staffRoleIds||[]).includes(id))};this.roles.set(value.discordId,{canLead:value.canLead,at:this.now().getTime()});return value;
  }
  dispatch(interaction){
   try{

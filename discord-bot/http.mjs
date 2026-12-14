@@ -3,7 +3,7 @@ export async function serveInteractions({applicationId,publicKey,controller,dash
  const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
   if(dashboard&&req.url?.startsWith('/bot/')){try{await dashboard.handle(req,res);}catch{if(!res.headersSent)reply(503,{error:'Tableau de bord indisponible.'});}return;}
-  if(req.method==='GET'&&req.url==='/health')return reply(200,{name:'HEXAGONE Discord',ready:!!controller});
+  if(req.method==='GET'&&req.url==='/health')return reply(200,{name:'HEXAGONE Discord',ready:!!controller,...controller?.health?.()});
   if(req.method!=='POST'||req.url!=='/interactions')return reply(404,{error:'Introuvable.'});
   try{
    let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>65536)return reply(413,{error:'Requête trop grande.'});chunks.push(chunk);}const body=Buffer.concat(chunks);

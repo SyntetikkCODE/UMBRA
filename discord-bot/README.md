@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.4.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.5.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -111,7 +111,7 @@ Le bouton « En retard » ouvre une inscription avec le type de squad, le rôle 
 
 ## Tableau de bord web — bot 0.4.0
 
-Disponible sur `/bot/`, avec les comptes **administrateurs HEXAGONE existants**. Le bot lit le fichier de comptes de l’API ; il n’écrit pas de compte et n’utilise pas les sessions de l’application. Les modules Accueil, Tickets et Vocaux temporaires sont annoncés « À venir » : aucune automatisation DraftBot n’est remplacée à ce stade.
+Disponible sur `/bot/`, avec les comptes **administrateurs HEXAGONE existants**. Le bot lit le fichier de comptes de l’API ; il n’écrit pas de compte et n’utilise pas les sessions de l’application. Cette première version présentait les modules Accueil, Tickets et Vocaux temporaires « À venir ». Ils sont configurables à partir de la version 0.5.0 décrite ci-dessous.
 
 Les pages disponibles montrent les données réelles : état du service, soirée du jour, inscrits, retards, attente et squads. La configuration permet d’activer ou de suspendre la publication quotidienne de 10 h ; elle ne supprime pas le message déjà envoyé. Le journal conserve les connexions et modifications faites depuis ce tableau de bord, jusqu’à 500 événements. Ce n’est pas un journal historique de toutes les actions Discord.
 
@@ -131,3 +131,17 @@ Ajouter à la configuration privée du bot :
 Sessions web distinctes en mémoire, expiration de 12 h, cookie HttpOnly/Secure/SameSite Strict. Le redémarrage du bot déconnecte seulement le tableau de bord. Un compte supprimé, un mot de passe réinitialisé ou un retrait des droits admin invalide son accès au prochain appel. Les écritures vérifient l’origine, un jeton CSRF et la révision des réglages. Elles passent dans la file du bot et préservent les secrets de la configuration. Les réglages et le journal utilisent des fichiers privés et des remplacements atomiques. Aucun identifiant de session n’est placé dans le stockage du navigateur.
 
 Tests : `node --test tests/dashboard.test.mjs` et `node tests/dashboard-ui.mjs` (Chrome sans fenêtre, comptes et configuration temporaires isolés). Le second vérifie aussi la conservation du focus, des réglages non enregistrés et du défilement lors des actualisations.
+
+## Modules communautaires — bot 0.5.0
+
+Sept pages sont disponibles : Accueil & départs, Rôles automatiques, Vocaux temporaires, Permissions du bot, Tickets, Statistiques et Messages interactifs. Les réglages sont désactivés à l’installation pour préparer la transition depuis DraftBot sans doublon. Enregistrer un brouillon ne publie pas de panneau ; utiliser ensuite « Publier / actualiser ».
+
+Dans Permissions du bot, choisir les rôles Discord autorisés pour chaque groupe de commandes. Les administrateurs Discord conservent leurs accès. `/hex-admin` liste les outils, `/hex-ticket` ouvre une demande, `/hex-vocal` affiche les commandes du vocal personnel, `/hex-message nom` publie un brouillon et `/hex-role` permet la gestion des rôles autorisés. Les commandes de soirée restent disponibles.
+
+Pour l’accueil et les rôles d’arrivée, activer **Server Members Intent** dans le portail développeur Discord → application HEXAGONE → Bot. Pour sauvegarder les conversations des tickets, activer aussi **Message Content Intent**. Le bouton « Recharger les accès » du tableau de bord reconnecte le Gateway après modification. Les permissions Gérer les rôles, Gérer les salons, Déplacer les membres et Gérer les fils sont contrôlées selon les fonctions utilisées ; la position du rôle du bot reste déterminante. Il n’est pas nécessaire de lui accorder Administrateur.
+
+Le stockage privé `discord-modules.json` conserve les réglages, les attributions suivies et les références aux salons/messages créés. Les archives de tickets sont dans `ticket-transcripts/`, téléchargeables uniquement par les admins HEXAGONE dans la page Tickets. Elles gardent les messages et liens de pièces jointes, pas une copie permanente des pièces jointes.
+
+Les détails, limites et validations sont dans [VALIDATION-DISCORD-0.5.0](../docs/VALIDATION-DISCORD-0.5.0.md). Tests : `node --test tests/community*.test.mjs` et `node tests/community-ui.mjs`. Ces essais sont isolés et n’envoient aucun message sur le serveur de la team.
+
+Le runtime des modules nécessite Node 22 ou plus récent et ses dépendances dédiées : `npm ci --prefix discord-bot --omit=dev --ignore-scripts`. Le manifeste du bot est indépendant du paquet Windows ; il verrouille `ws` en 8.23.2. Ne pas supposer que le dossier de dépendances d’une ancienne version REST du bot contient le client Gateway.
