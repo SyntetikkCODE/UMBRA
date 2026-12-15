@@ -12,6 +12,7 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 - Sur Discord, le bouton « En retard » signale une arrivée après 21 h, avec une heure estimée facultative. Les leaders peuvent sélectionner ces joueurs.
 - Le tableau de bord du bot regroupe l’accueil, les rôles, les vocaux, les tickets, les compteurs et les messages. Les fonctions désactivées sont repliées ; les images peuvent être importées directement.
 - La page web Escouades permet de créer les groupes et d’y déplacer les joueurs. Les vocaux temporaires ont un panneau complet et les tickets un historique consultable.
+- Sur le tableau de bord du bot, coche « Rester connecté » pour garder ta session pendant 30 jours.
 
 ## 0.30.0 — Radio personnelle et réglages (2026-12-11)
 

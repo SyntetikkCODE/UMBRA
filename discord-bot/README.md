@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.1 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -153,3 +153,7 @@ Les modules désactivés sont repliés. La page ESCOUADES gère directement les 
 Les aperçus d’accueil sont cliquables et les images peuvent être importées sur le VPS, également pour les messages interactifs. Les rôles et emojis sont repris du serveur Discord. Les fichiers sont dans `dashboard-images/`, privés sur disque et servis uniquement par leurs URLs exactes aléatoires. Limites : 5 Mo par image, 256 Mo de stockage total, PNG/JPEG/GIF/WebP.
 
 Les générateurs vocaux disposent des options avancées et du panneau de quatorze commandes, avec mention du créateur, listes d’accès, purge, restrictions média et sauvegarde. La page Tickets permet de consulter les anciens tickets, leurs logs et les conversations sauvegardées, même quand les nouveaux tickets sont désactivés. Voir [VALIDATION-DISCORD-0.6.0](../docs/VALIDATION-DISCORD-0.6.0.md) pour les limites et vérifications. Essai complet : `node tests/dashboard-editor-ui.mjs`.
+
+## Connexion mémorisée — bot 0.6.1
+
+Cocher « Rester connecté pendant 30 jours » sur la page de connexion pour conserver la session après fermeture du navigateur ou redémarrage du bot. Les sessions mémorisées sont dans le fichier privé `dashboard-sessions.json`, avec des jetons hachés. La déconnexion, l’expiration, un retrait des droits admin constaté ou une réinitialisation du mot de passe invalident l’accès. Sans la case, la connexion reste limitée à la session du navigateur et à 12 heures côté serveur. Les sessions de l’app Windows ne sont pas modifiées.

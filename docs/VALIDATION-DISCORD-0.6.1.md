@@ -1,0 +1,15 @@
+# Connexion mémorisée — bot 0.6.1
+
+La page de connexion propose « Rester connecté pendant 30 jours », décoché par défaut. Sans cette option, le cookie reste limité à la session du navigateur et le serveur conserve son expiration habituelle de 12 heures en mémoire. Avec l’option, le cookie a un Max-Age de 2 592 000 secondes et la session survit au redémarrage du bot. L’expiration est fixe à partir de la connexion, sans prolongation silencieuse à chaque visite.
+
+Le mot de passe n’est pas enregistré dans le navigateur ou dans le nouveau fichier. Seules les empreintes des jetons mémorisés, les identifiants des comptes, la version du mot de passe, le jeton CSRF et la date d’expiration sont conservés dans `dashboard-sessions.json`, hors des sources publiques. Ce fichier est écrit avec des permissions 0600 et remplacé atomiquement. Les sessions ordinaires ne sont pas persistées. Le nombre de sessions est borné à 100.
+
+Le cookie de production reste `__Host-hex_bot`, Secure, HttpOnly et SameSite Strict. Aucun jeton ni mot de passe n’est ajouté au localStorage ou sessionStorage. À chaque requête, le compte est relu et doit encore être admin avec la même version de mot de passe. Une déconnexion, une expiration ou une invalidation constatée supprime aussi la session persistante. L’API et les connexions de l’application Windows restent indépendantes.
+
+Les tests vérifient le retour dans une nouvelle instance d’authentification, l’expiration fixe, l’absence de jeton brut/mot de passe dans le fichier, la non-persistance d’une connexion ordinaire, le cookie de 30 jours, la révocation durable par déconnexion, retrait des droits ou changement de mot de passe, et l’absence d’écriture dans les comptes. Le test Chrome sans fenêtre coche l’option, ferme le contexte navigateur, recharge les cookies dans un nouveau contexte après rechargement du serveur d’authentification et retrouve directement le tableau de bord ; la déconnexion retire le cookie.
+
+Traces : `artifacts/remember-tests.txt`, `artifacts/remember-ui.txt`, capture dans `artifacts/dashboard-061/`. Comptes et stockage temporaires isolés. Aucun compte de production n’est créé ou utilisé pour ces tests.
+
+Livraison du bot seulement. Le client Windows reste en 0.31.0, l’API conserve `0.31.0-dashboard-060` et LiveKit n’est pas redémarré. Les utilisateurs déjà connectés avant cette évolution devront effectuer une dernière connexion pour choisir l’option ; les anciennes sessions n’étaient conservées qu’en mémoire.
+
+306 tests automatisés réussis et parcours navigateur validé. Bot activé dans `/opt/hexagone-discord/releases/0.6.1-20261215`, Gateway connecté. Sauvegarde privée : `/var/backups/hexagone/bot-0.6.1-20261215`. Inscriptions et messages quotidiens conservés ; l’API et LiveKit gardent leurs versions et processus. Les scripts/styles publics correspondent aux sources et le fichier de sessions reste inaccessible par HTTP. La connexion persistante complète a été vérifiée sur des comptes locaux isolés, sans utiliser le mot de passe d’un compte de production.
