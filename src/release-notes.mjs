@@ -11,7 +11,8 @@ export const RELEASE_NOTES=[
     "Les raccourcis acceptent les combinaisons de touches, comme Alt + 1 ou Ctrl + C.",
     "À 10 h, le bot supprime les anciennes squads temporaires avant d’envoyer les disponibilités. Les squads fixes sont conservées.",
     "Sur Discord, le bouton « En retard » signale une arrivée après 21 h, avec une heure estimée facultative. Les leaders peuvent sélectionner ces joueurs.",
-    "Le tableau de bord du bot permet de configurer l’accueil, les rôles, les vocaux temporaires, les tickets, les compteurs et les messages interactifs. Les accès se règlent par rôle Discord."
+    "Le tableau de bord du bot regroupe l’accueil, les rôles, les vocaux, les tickets, les compteurs et les messages. Les fonctions désactivées sont repliées ; les images peuvent être importées directement.",
+    "La page web Escouades permet de créer les groupes et d’y déplacer les joueurs. Les vocaux temporaires ont un panneau complet et les tickets un historique consultable."
   ]
 },
 {

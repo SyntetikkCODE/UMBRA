@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.5.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.0 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -145,3 +145,11 @@ Le stockage privé `discord-modules.json` conserve les réglages, les attributio
 Les détails, limites et validations sont dans [VALIDATION-DISCORD-0.5.0](../docs/VALIDATION-DISCORD-0.5.0.md). Tests : `node --test tests/community*.test.mjs` et `node tests/community-ui.mjs`. Ces essais sont isolés et n’envoient aucun message sur le serveur de la team.
 
 Le runtime des modules nécessite Node 22 ou plus récent et ses dépendances dédiées : `npm ci --prefix discord-bot --omit=dev --ignore-scripts`. Le manifeste du bot est indépendant du paquet Windows ; il verrouille `ws` en 8.23.2. Ne pas supposer que le dossier de dépendances d’une ancienne version REST du bot contient le client Gateway.
+
+## Édition et gestion web — bot 0.6.0
+
+Les modules désactivés sont repliés. La page ESCOUADES gère directement les squads de l’application : création, postes, affectations, glisser-déposer, chef/adjoint et opération. Elle exige l’API contenant la route locale privée `admin-squads` ; un ancien serveur ne suffit pas. Les changements manuels sont protégés du planificateur.
+
+Les aperçus d’accueil sont cliquables et les images peuvent être importées sur le VPS, également pour les messages interactifs. Les rôles et emojis sont repris du serveur Discord. Les fichiers sont dans `dashboard-images/`, privés sur disque et servis uniquement par leurs URLs exactes aléatoires. Limites : 5 Mo par image, 256 Mo de stockage total, PNG/JPEG/GIF/WebP.
+
+Les générateurs vocaux disposent des options avancées et du panneau de quatorze commandes, avec mention du créateur, listes d’accès, purge, restrictions média et sauvegarde. La page Tickets permet de consulter les anciens tickets, leurs logs et les conversations sauvegardées, même quand les nouveaux tickets sont désactivés. Voir [VALIDATION-DISCORD-0.6.0](../docs/VALIDATION-DISCORD-0.6.0.md) pour les limites et vérifications. Essai complet : `node tests/dashboard-editor-ui.mjs`.

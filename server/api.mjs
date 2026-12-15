@@ -1,3 +1,4 @@
+import {DashboardSquads} from './dashboard-squads.mjs';
 import {DiscordIntegration} from './discord-integration.mjs';
 import {memberships,belongsToSquad} from '../src/model.mjs';
 import http from 'node:http';
@@ -17,6 +18,7 @@ import {RoomAccess} from './room-access.mjs';
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export async function startApi(config) {
  const accounts=new Accounts(config.dataDir);await accounts.open();
+ const dashboardSquads=new DashboardSquads(accounts);
  const chat=new ChatStore(config.dataDir);await chat.open();
  const rtc=new RoomServiceClient(config.livekitUrl,config.apiKey,config.apiSecret);
  const epoch=randomBytes(8).toString('hex'),namespace=config.namespace||'hex';
@@ -103,6 +105,7 @@ export async function startApi(config) {
    if(route.startsWith('/integrations/discord/bot/')){
     const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&!req.headers['x-real-ip']&&!req.headers['x-forwarded-for'];
     if(!discordEnabled||!local||!equal(req.headers.authorization,'Bot '+config.discord.secret))return reply(403,{error:'Accès intégration refusé.'});
+    if(req.method==='POST'&&route.endsWith('/admin-squads')){const before=new Map(accounts.db.state.players.map(p=>[p.id,memberships(accounts.db.state,p.id).map(q=>q.id).sort().join('|')]));const result=body.action?await dashboardSquads.action(body):dashboardSquads.snapshot(body.userId);if(body.action){for(const [playerId,target]of visits){const p=accounts.db.state.players.find(p=>p.id===playerId);if(target!=='lobby'&&(!accounts.db.state.squads.some(q=>q.id===target)||!p?.admin&&!belongsToSquad(accounts.db.state,target,playerId)))visits.delete(playerId);}for(const [playerId,target]of forcedDestinations)if(before.get(playerId)!==memberships(accounts.db.state,playerId).map(q=>q.id).sort().join('|')||target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);await reconcile();notify();}return reply(200,result);}
     if(req.method==='GET'&&route.endsWith('/snapshot'))return reply(200,discord.snapshot(activeSquads()));
     if(req.method==='POST'&&route.endsWith('/claim'))return reply(200,await discord.claimLink(body));
     if(req.method==='POST'&&route.endsWith('/daily-reset')){const result=await discord.resetDay(body);if(result.changed){for(const [playerId,target]of forcedDestinations)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);for(const [playerId,target]of visits)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))visits.delete(playerId);await reconcile();notify();}return reply(200,result);}

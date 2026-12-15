@@ -28,3 +28,7 @@ store-dist/
 store/identity.local.json
 discord-nights.json
 discord-bot-data/
+discord-modules.json
+dashboard-admin.json
+dashboard-images/
+ticket-transcripts/
