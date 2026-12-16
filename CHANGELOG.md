@@ -4,6 +4,10 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 0.32.0 — Plusieurs adjoints (2026-12-16)
+
+- Une escouade peut avoir plusieurs adjoints, dans l’app comme sur le tableau de bord. Chacun peut utiliser les communications leaders et rassembler sa squad au briefing.
+
 ## 0.31.0 — Squads sur Discord et raccourcis (2026-12-12)
 
 - Sur Discord, les Squad Leads choisissent leurs joueurs avec « Gérer mes joueurs ». À 20 h 30, les joueurs restants sont regroupés en infanterie sans chef, puis ajoutés à l’opération de 21 h.

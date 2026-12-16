@@ -1,12 +1,12 @@
 import {PREDEFINED_ROLES} from '../src/roles.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {validateState,operationForSquad} from '../src/model.mjs';
+import {validateState,operationForSquad,deputyIds} from '../src/model.mjs';
 import {validateDay,canSynchronize,parisClock,nightPhase} from '../discord-bot/schedule.mjs';
 import {validatePlan,APP_SQUAD_TYPES} from '../discord-bot/roster.mjs';
 const snowflake=id=>typeof id==='string'&&/^\d{16,22}$/.test(id);
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const metadata=db=>db.discordIntegration||{version:1,links:[],codes:[],nights:{}};
-const fingerprint=(state,q)=>digest(JSON.stringify({squad:q,operation:operationForSquad(state,q.id)?.id||null}));
+const fingerprint=(state,q)=>{const squad=structuredClone(q);if(deputyIds(q).length<=1)delete squad.deputyIds;return digest(JSON.stringify({squad,operation:operationForSquad(state,q.id)?.id||null}));};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
 export class DiscordIntegration{
@@ -49,7 +49,7 @@ export class DiscordIntegration{
   if(night.operationId){const operation=state.operations.find(o=>o.id===night.operationId);return {changed:false,operation:operation?{id:operation.id,name:operation.name,startsAt:operation.startsAt}:null};}
   const links=new Map(data.links.map(l=>[l.discordId,l.playerId])),occupied=new Set(state.squads.filter(q=>q.formation!=='fixed').flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[]))),remaining=signups.filter(p=>links.has(p.discordId)&&state.players.some(t=>t.id===links.get(p.discordId))&&!occupied.has(links.get(p.discordId))),creator=state.players.find(p=>p.admin)?.id;
   if(remaining.length&&!creator)throw new Error('Un administrateur est requis pour préparer les renforts.');
-  for(let i=0;i<remaining.length;i+=16){const q={id:randomUUID(),name:'Infanterie · Renforts'+(remaining.length>16?' '+(i/16+1):''),formation:'temporary',type:'Infanterie',icon:'users',mood:'Tactique',leaderId:null,deputyId:null,createdBy:creator,awaitingLeader:true,slots:remaining.slice(i,i+16).map(p=>({id:randomUUID(),role:p.role,playerId:links.get(p.discordId)}))};state.squads.push(q);night.squadIds.push(q.id);night.fingerprints[q.id]=fingerprint(state,q);}
+  for(let i=0;i<remaining.length;i+=16){const q={id:randomUUID(),name:'Infanterie · Renforts'+(remaining.length>16?' '+(i/16+1):''),formation:'temporary',type:'Infanterie',icon:'users',mood:'Tactique',leaderId:null,deputyId:null,deputyIds:[],createdBy:creator,awaitingLeader:true,slots:remaining.slice(i,i+16).map(p=>({id:randomUUID(),role:p.role,playerId:links.get(p.discordId)}))};state.squads.push(q);night.squadIds.push(q.id);night.fingerprints[q.id]=fingerprint(state,q);}
   night.finalizedAt=this.now().toISOString();
   const squads=state.squads.filter(q=>night.squadIds.includes(q.id)&&q.formation==='temporary'&&(q.leaderId||q.awaitingLeader)&&!operationForSquad(state,q.id));
   if(!squads.length){db.discordIntegration=data;await this.accounts.commit(db);return {changed:true,operation:null};}
@@ -82,7 +82,7 @@ export class DiscordIntegration{
   for(const a of plan.assignments)if(links.get(a.discordId)!==a.playerId||a.leader&&!eligible.has(a.discordId))throw new Error('Compte non lié ou Squad Lead non confirmé.');
   const {editable,obsolete,protectedIds}=this.ownership(day,activeSquadIds),replaced=new Set([...editable,...obsolete]);
   for(const q of plan.squads){const existing=state.squads.find(t=>t.id===q.id);if(existing&&!editable.has(q.id))throw new Error('Une squad a été reprise manuellement ou n’appartient pas au bot.');}
-  const assignments=new Map(plan.assignments.map(a=>[a.slotId,a])),desired=plan.squads.map(q=>{const type=APP_SQUAD_TYPES[q.type],leader=plan.assignments.find(a=>a.squadId===q.id&&a.leader);return {id:q.id,name:q.name,formation:'temporary',type:type.kind,icon:type.icon,mood:'Tactique',leaderId:leader.playerId,deputyId:null,createdBy:leader.playerId,slots:q.slots.map(t=>({id:t.id,role:t.role,playerId:assignments.get(t.id)?.playerId||null}))};});
+  const assignments=new Map(plan.assignments.map(a=>[a.slotId,a])),desired=plan.squads.map(q=>{const type=APP_SQUAD_TYPES[q.type],leader=plan.assignments.find(a=>a.squadId===q.id&&a.leader);return {id:q.id,name:q.name,formation:'temporary',type:type.kind,icon:type.icon,mood:'Tactique',leaderId:leader.playerId,deputyId:null,deputyIds:[],createdBy:leader.playerId,slots:q.slots.map(t=>({id:t.id,role:t.role,playerId:assignments.get(t.id)?.playerId||null}))};});
   for(const old of state.squads.filter(q=>replaced.has(q.id)&&activeSquadIds.has(q.id))){const next=desired.find(q=>q.id===old.id);if(!next||old.slots.some(t=>t.playerId&&!next.slots.some(n=>n.playerId===t.playerId)))throw new Error('Une squad concernée est en vocal. Le staff doit reprendre cette modification.');}
   state.squads=[...state.squads.filter(q=>!replaced.has(q.id)),...desired];const removed=new Set([...replaced].filter(id=>!desired.some(q=>q.id===id)));
   for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!removed.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!removed.has(id));}

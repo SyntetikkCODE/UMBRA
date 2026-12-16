@@ -3,6 +3,14 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "0.32.0",
+  "title": "Plusieurs adjoints",
+  "date": "2026-12-16",
+  "changes": [
+    "Une escouade peut avoir plusieurs adjoints, dans l’app comme sur le tableau de bord. Chacun peut utiliser les communications leaders et rassembler sa squad au briefing."
+  ]
+},
+{
   "version": "0.31.0",
   "title": "Squads sur Discord et raccourcis",
   "date": "2026-12-12",

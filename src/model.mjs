@@ -10,9 +10,14 @@ export const OPERATION_TYPES = ['Match', 'Entraînement', 'Compétition', 'Évé
 export const OPERATION_PHASES = ['Préparation', 'Briefing', 'En jeu', 'Terminée'];
 export const operationForSquad = (s,id) => (s.operations||[]).find(o=>o.squadIds.includes(id));
 export const canManageOperation = (s,o) => s.players.find(p=>p.id===s.currentUserId)?.admin || o.createdBy===s.currentUserId;
+export const deputyIds=q=>q?(Array.isArray(q.deputyIds)?q.deputyIds:q.deputyId?[q.deputyId]:[]):[];
+export const isDeputy=(q,id)=>deputyIds(q).includes(id);
+export function setDeputies(q,ids){q.deputyIds=[...ids];q.deputyId=q.deputyIds[0]||null;}
+export const removeDeputy=(q,id)=>setDeputies(q,deputyIds(q).filter(value=>value!==id));
 export function upgradeState(state) {
   const s=structuredClone(state);s.operations ||= [];s.settings=audioSettings(s.settings);
   for(const p of s.players){p.squadLeader??=false;p.description ??= '';p.picture ??= '';const a=profileAppearance(p);p.banner??=a.banner;p.profileGradient??=a.gradient;p.primaryRole??=a.primaryRole;p.secondaryRole??=a.secondaryRole;}
+  for(const q of s.squads||[])if(q.deputyIds===undefined)setDeputies(q,q.deputyId?[q.deputyId]:[]);
   return s;
 }
 const fail = message => { throw new Error(message); };
@@ -42,6 +47,7 @@ export function validateState(s) {
     if(q.leaderId===null){if(q.slots.some(t=>t.playerId)&&!(q.awaitingLeader===true&&q.formation==='temporary')||q.deputyId!==null)fail('Une escouade occupée doit avoir un chef.');}
     else if (!ids.has(q.leaderId) || !q.slots.some(t => t.playerId === q.leaderId)) fail('Le chef doit appartenir à l’escouade.');
     if (q.deputyId !== null && (q.deputyId === q.leaderId || !q.slots.some(t => t.playerId === q.deputyId))) fail('Adjoint invalide.');
+    if(q.deputyIds!==undefined&&(!Array.isArray(q.deputyIds)||q.deputyIds.length>15||new Set(q.deputyIds).size!==q.deputyIds.length||q.deputyId!==(q.deputyIds[0]||null)||q.deputyIds.some(id=>!ids.has(id)||id===q.leaderId||!q.slots.some(t=>t.playerId===id))||q.leaderId===null&&q.deputyIds.length))fail('Adjoints invalides.');
   }
   const t = s.settings;
   if(s.operations!==undefined){
@@ -64,8 +70,8 @@ export const belongsToSquad = (s,squadId,id=s.currentUserId) => memberships(s,id
 export const canManage = (s,q) => s.players.find(p=>p.id===s.currentUserId)?.admin || q.leaderId===s.currentUserId || q.formation!=='fixed'&&q.createdBy===s.currentUserId;
 export const canChooseSlot = (s,q) => q.formation!=='fixed'||canManage(s,q);
 export const canDeleteSquad = (s,q) => canManage(s,q)&&(q.formation!=='fixed'||s.players.find(p=>p.id===s.currentUserId)?.admin);
-export const canBrief = (s,q) => q&&[q.leaderId,q.deputyId].includes(s.currentUserId);
-export const leaderAccess = (s,id=s.currentUserId) => s.players.find(p=>p.id===id)?.commander || s.squads.some(q=>q.leaderId===id || q.deputyId===id);
+export const canBrief = (s,q) => q&&(q.leaderId===s.currentUserId||isDeputy(q,s.currentUserId));
+export const leaderAccess = (s,id=s.currentUserId) => s.players.find(p=>p.id===id)?.commander || s.squads.some(q=>q.leaderId===id || isDeputy(q,id));
 export function reduce(state, action) {
   const s = upgradeState(state), me = s.currentUserId;
   const q = s.squads.find(q=>q.id===action.squadId);
@@ -87,13 +93,13 @@ export function reduce(state, action) {
     case 'leave': {
       if(q&&!canChooseSlot(s,q))fail('Demande à un admin de modifier ton affectation dans cette squad fixe.');
       requireSquad(); if(q.leaderId===me){if(q.slots.some(t=>t.playerId&&t.playerId!==me))fail('Transfère le commandement avant de quitter, ou dissous l’escouade.');q.leaderId=null;}
-      q.slots.forEach(t=>{if(t.playerId===me)t.playerId=null;}); if(q.deputyId===me) q.deputyId=null; break;
+      q.slots.forEach(t=>{if(t.playerId===me)t.playerId=null;}); removeDeputy(q,me); break;
     }
     case 'create': {
       const formation=action.formation??'temporary';if(!FORMATIONS.includes(formation))fail('Type de squad invalide.');if(formation==='fixed'&&!s.players.find(p=>p.id===me)?.admin)fail('La création d’une squad fixe est réservée aux admins.');
       const join=action.join!==false;if(join&&membership(s,me,formation)) fail('Quitte d’abord ton autre squad de ce type.');
       validateAppearance(action);
-      s.squads.push({id:uid(),name:action.name.trim(),formation,createdBy:me,type:action.kind,mood:action.mood,...squadAppearance(action),leaderId:join?me:null,deputyId:null,slots:[{id:uid(),role:action.role.trim(),playerId:join?me:null},...action.roles.map(role=>({id:uid(),role:role.trim(),playerId:null}))]}); break;
+      s.squads.push({id:uid(),name:action.name.trim(),formation,createdBy:me,type:action.kind,mood:action.mood,...squadAppearance(action),leaderId:join?me:null,deputyId:null,deputyIds:[],slots:[{id:uid(),role:action.role.trim(),playerId:join?me:null},...action.roles.map(role=>({id:uid(),role:role.trim(),playerId:null}))]}); break;
     }
     case 'edit': {
       manage(); q.name=action.name.trim(); q.type=action.kind; q.mood=action.mood;
@@ -111,10 +117,10 @@ export function reduce(state, action) {
     }
     case 'remove': {
       manage(); if(q.leaderId===action.playerId){if(q.slots.some(t=>t.playerId&&t.playerId!==action.playerId))fail('Transfère d’abord le commandement.');q.leaderId=null;}
-      q.slots.forEach(t=>{if(t.playerId===action.playerId)t.playerId=null;}); if(q.deputyId===action.playerId)q.deputyId=null; break;
+      q.slots.forEach(t=>{if(t.playerId===action.playerId)t.playerId=null;}); removeDeputy(q,action.playerId); break;
     }
-    case 'leader': { manage(); if(!q.slots.some(t=>t.playerId===action.playerId)) fail('Le chef doit être membre.'); q.leaderId=action.playerId; if(q.deputyId===action.playerId)q.deputyId=null; break; }
-    case 'deputy': { manage(); q.deputyId=action.playerId || null; break; }
+    case 'leader': { manage(); if(!q.slots.some(t=>t.playerId===action.playerId)) fail('Le chef doit être membre.'); q.leaderId=action.playerId; removeDeputy(q,action.playerId); break; }
+    case 'deputy': { manage();if(action.enabled!==undefined&&typeof action.enabled!=='boolean')fail('Adjoint invalide.');if(action.playerId===null){removeDeputy(q,q.deputyId);}else if(action.enabled===false){removeDeputy(q,action.playerId);}else if(!isDeputy(q,action.playerId))setDeputies(q,[...deputyIds(q),action.playerId]);break; }
     case 'delete': { manage(); if(!canDeleteSquad(s,q))fail('La suppression d’une squad fixe est réservée aux admins.');s.squads=s.squads.filter(t=>t.id!==q.id);for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>id!==q.id);o.briefingSquadIds=o.briefingSquadIds.filter(id=>id!==q.id);} break; }
     case 'profile': { const p=s.players.find(p=>p.id===me);p.name=action.name.trim();if(action.description!==undefined)p.description=action.description.trim();if(action.picture!==undefined)p.picture=action.picture;for(const key of ['banner','profileGradient','primaryRole','secondaryRole'])if(action[key]!==undefined)p[key]=structuredClone(action[key]);break; }
     case 'operationCreate': {
@@ -166,7 +172,7 @@ export function reduce(state, action) {
     case 'deletePlayer': {
       if(!s.players.find(p=>p.id===me)?.admin)fail('Action réservée aux admins.');
       const target=s.players.find(p=>p.id===action.playerId);if(!target)fail('Joueur introuvable.');if(target.id===me)fail('Tu ne peux pas supprimer ton propre compte.');
-      for(const squad of s.squads){if(squad.createdBy===target.id)squad.createdBy=me;for(const slot of squad.slots)if(slot.playerId===target.id)slot.playerId=null;if(squad.deputyId===target.id)squad.deputyId=null;if(squad.leaderId===target.id){squad.leaderId=squad.deputyId||squad.slots.find(t=>t.playerId)?.playerId||null;if(squad.deputyId===squad.leaderId)squad.deputyId=null;}}
+      for(const squad of s.squads){if(squad.createdBy===target.id)squad.createdBy=me;for(const slot of squad.slots)if(slot.playerId===target.id)slot.playerId=null;removeDeputy(squad,target.id);if(squad.leaderId===target.id){squad.leaderId=deputyIds(squad)[0]||squad.slots.find(t=>t.playerId)?.playerId||null;removeDeputy(squad,squad.leaderId);}}
       for(const operation of s.operations)if(operation.createdBy===target.id)operation.createdBy=me;
       s.players=s.players.filter(p=>p.id!==target.id);break;
     }
