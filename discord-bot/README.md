@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.5 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.6 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -171,3 +171,7 @@ Dans ESCOUADES, coche les membres souhaités sous « Adjoints ». Décocher un j
 ## Sélecteur d’emojis — bot 0.6.5
 
 Les champs de message et les boutons proposent les emojis Unicode et ceux du serveur, avec recherche et catégories. Les données proviennent de Unicode Emoji 17.0 et de CLDR 48 en français. Voir [la licence des données](dashboard/UNICODE-LICENSE.txt).
+
+## Panneau de tickets — bot 0.6.6
+
+Dans Tickets → Panneau d’ouverture, active « Afficher dans un embed » pour ajouter un titre, une couleur et une image. Enregistre puis clique sur « Publier / actualiser le panneau » pour mettre à jour le message Discord existant.

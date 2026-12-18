@@ -1,10 +1,31 @@
-import fs from 'node:fs/promises';import path from 'node:path';import {randomUUID} from 'node:crypto';import {fail,noMentions,substitute,permissionBits as P} from './config.mjs';
+import fs from 'node:fs/promises';import path from 'node:path';import {randomUUID} from 'node:crypto';import {fail,noMentions,substitute,messagePayload,permissionBits as P} from './config.mjs';
+import {ticketPanelMessage} from './ticket-panel.mjs';
 const row=(buttons)=>({type:1,components:buttons.map(([label,action,style=2])=>({type:2,label,style,custom_id:action}))});
 export class TicketModule{
  constructor(community){this.c=community;}
  get cfg(){return this.c.settings.tickets;}
  get db(){return this.c.store.db;}
- async publishPanel(){if(!this.cfg.enabled||!this.cfg.panelChannelId)fail('Active les tickets et choisis le salon du panneau.');await this.c.validate('tickets',this.cfg);const payload={content:this.cfg.panelText,allowed_mentions:noMentions,components:[row([['Ouvrir un ticket','hexmod:ticket:open',1]])]},old=this.db.ticketsPanel;if(old&&old.channelId!==this.cfg.panelChannelId)fail('Le panneau est déjà publié dans un autre salon. Retire cet ancien message dans Discord avant de changer de salon.');if(old){try{await this.c.discord.patch('/channels/'+old.channelId+'/messages/'+old.messageId,payload);return old;}catch(error){if(error.status!==404)throw error;}}const sent=await this.c.discord.post('/channels/'+this.cfg.panelChannelId+'/messages',payload);this.db.ticketsPanel={channelId:this.cfg.panelChannelId,messageId:sent.id};await this.c.store.save();return this.db.ticketsPanel;}
+ async publishPanel(){
+  const {panelChannelId,enabled}=this.cfg;
+  if(!enabled||!panelChannelId)fail('Active les tickets et choisis le salon du panneau.');
+  await this.c.validate('tickets',this.cfg);
+  const old=this.db.ticketsPanel;
+  if(old&&old.channelId!==panelChannelId)fail('Le panneau est déjà publié dans un autre salon. Retire cet ancien message dans Discord avant de changer de salon.');
+  const message=ticketPanelMessage(this.cfg);
+  const payload=messagePayload({...message,buttons:[]});
+  payload.components=[row([['Ouvrir un ticket','hexmod:ticket:open',1]])];
+  const route='/channels/'+panelChannelId+'/messages';
+  if(old){
+   try{
+    await this.c.discord.patch(route+'/'+old.messageId,payload);
+    return old;
+   }catch(error){if(error.status!==404)throw error;}
+  }
+  const sent=await this.c.discord.post(route,payload);
+  this.db.ticketsPanel={channelId:panelChannelId,messageId:sent.id};
+  await this.c.store.save();
+  return this.db.ticketsPanel;
+ }
  async staff(userId,ticket){const member=await this.c.currentMember(userId),roles=member.roles||[];return this.c.can(member,'tickets')||roles.some(id=>[...this.cfg.moderatorRoleIds,...(ticket?.moderatorRoleIds||[])].includes(id));}
  async open(i,reason){if(!this.cfg.enabled)fail('Les tickets sont désactivés.');const user=i.member.user,all=Object.values(this.db.tickets).filter(t=>t.userId===user.id&&!['closed','failed'].includes(t.status)),pending=Object.values(this.db.requests).filter(r=>r.userId===user.id&&r.status==='pending');if(all.length+pending.length>=this.cfg.maxOpen)fail('Tu as déjà le nombre maximum de tickets ou demandes en cours.');if(this.cfg.askReason&&!reason)fail('Utilise /hex-ticket pour indiquer le motif.');if(reason.length>1000)fail('Le motif est trop long.');
   if(this.cfg.validation){const request={id:randomUUID(),userId:user.id,user:{id:user.id,username:user.username,global_name:user.global_name},reason,status:'pending',createdAt:this.c.now()};this.db.requests[request.id]=request;await this.c.store.save();try{const message=await this.c.discord.post('/channels/'+this.cfg.logChannelId+'/messages',{content:'Demande de ticket de <@'+user.id+'>\n'+reason,allowed_mentions:noMentions,components:[row([['Accepter','hexmod:ticket:approve:'+request.id,3],['Refuser','hexmod:ticket:reject:'+request.id,4]])]});request.messageId=message.id;request.channelId=this.cfg.logChannelId;await this.c.store.save();}catch(error){request.status='failed';await this.c.store.save();throw error;}return 'Ta demande a été envoyée au staff.';}

@@ -44,3 +44,30 @@ test('Panel failures recover while occupied and the last departure schedules pro
  await c.cleanRoom(id);
  assert.equal(c.store.db.rooms[id],undefined);
 });
+
+test('An existing ticket panel updates in place from text to embed and back',async t=>{
+ const fixture=await communityFixture(t),c=fixture.community;
+ const image='https://example.test/bot/media/recruitment.png';
+ const panelText='# Recrutement\n\n**Postule ici**\n\n'+image;
+ const config={...c.settings.tickets,enabled:true,categoryId:ID.category,panelChannelId:ID.panel,
+  staffRoleIds:[ID.staffRole],panelText};
+ delete config.panelEmbed;
+ c.settings.tickets=normalizeSection('tickets',config);
+ assert.equal(c.settings.tickets.panelEmbed.enabled,false);
+ const published=await c.ticketModule.publishPanel();
+ const route='/channels/'+ID.panel+'/messages';
+ const plain=fixture.calls.find(call=>call.method==='POST'&&call.route===route).body;
+ assert.equal(plain.content,panelText);
+ assert.deepEqual(plain.embeds,[]);
+ c.settings.tickets=normalizeSection('tickets',{...config,panelEmbed:{enabled:true,title:'HEXAGONE',color:'#b22d47',imageUrl:''}});
+ assert.equal((await c.ticketModule.publishPanel()).messageId,published.messageId);
+ const edited=fixture.calls.find(call=>call.method==='PATCH'&&call.route===route+'/'+published.messageId).body;
+ assert.equal(edited.content,'');
+ assert.deepEqual(edited.embeds,[{title:'HEXAGONE',description:'# Recrutement\n\n**Postule ici**',color:0xb22d47,image:{url:image}}]);
+ assert.deepEqual(edited.components,plain.components);
+ assert.deepEqual(edited.allowed_mentions,{parse:[]});
+ assert.equal(fixture.calls.filter(call=>call.method==='POST'&&call.route===route).length,1);
+ c.settings.tickets=normalizeSection('tickets',config);
+ await c.ticketModule.publishPanel();
+ assert.deepEqual(fixture.calls.filter(call=>call.method==='PATCH'&&call.route===route+'/'+published.messageId).at(-1).body,plain);
+});

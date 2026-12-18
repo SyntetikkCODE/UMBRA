@@ -1,3 +1,4 @@
+import {ticketPanelMessage} from './ticket-panel.mjs';
 import {createExtras} from './extras.mjs';
 import {patchHTML} from './assets/dom-patch.mjs';
 import {accent,richText,richTitle,previewAuthor,previewImage,previewButtons,wholeMessage} from './preview.mjs';
@@ -26,13 +27,29 @@ function autoRoles(){const s='autoroles',v=value(s),modes=[{id:'allow',name:'Aut
 function voice(){return advancedVoice();}
 
 function permissions(){const s='permissions';value(s);return form(s,'Permissions du bot',`<p class="help-text">Les administrateurs Discord gardent tous les accès. Le tableau de bord reste réservé aux admins HEXAGONE.</p><div class="module-grid-two">${[['admin','Administration du bot','Toutes les commandes du bot, dont le verrouillage des squads.'],['tickets','Gestion des tickets','Valider, refuser, fermer les demandes et rejoindre le fil staff.'],['messages','Publication des messages','Utiliser /hex-message pour publier un message préparé.'],['voice','Gestion des vocaux','Gérer les salons temporaires des autres joueurs.'],['roles','Gestion des rôles','Ajouter ou retirer les rôles autorisés avec /hex-role.']].map(([key,title,desc])=>sub(title,roles(s,key,'Rôles autorisés')+`<p class="help-text">${desc}</p>`)).join('')}</div>`);}
-function ticketSettings(){const s='tickets';value(s);const v=snapshot.runtime.tickets;return form(s,'Tickets privés',`<div class="module-grid-two">${channels(s,'categoryId','Catégorie des tickets',[4])}${channels(s,'logChannelId','Journal et validation',[0])}${roles(s,'staffRoleIds','Rôles qui voient les tickets')}${roles(s,'moderatorRoleIds','Modérateurs des tickets')}</div>${sub('Ouverture',`<div class="module-grid-two">${toggle(s,'validation','Validation avant création')}${toggle(s,'askReason','Demander un motif à l’ouverture')}${toggle(s,'mentionStaff','Mentionner le staff à l’ouverture')}${input(s,'maxOpen','Tickets ouverts par membre',{type:'number',min:1,max:10})}${input(s,'channelTemplate','Nom du ticket',{max:90,help:'Exemple : ticket-{user.name}'})}</div>${ticketText('welcomeMessage','Accueil dans le ticket','Fermer le ticket',4)}`)}${sub('Fermeture & confidentialité',`<div class="module-grid-two">${toggle(s,'askCloseReason','Demander un motif de fermeture')}${toggle(s,'privateStaffThread','Fil privé pour le staff')}${toggle(s,'saveTranscript','Sauvegarder la conversation')}${toggle(s,'deleteOnClose','Supprimer le salon après fermeture')}</div><p class="help-text">Les sauvegardes sont téléchargeables ici par les admins HEXAGONE. Les pièces jointes restent des liens Discord.</p>`)}${sub('Panneau d’ouverture',`${channels(s,'panelChannelId','Salon du panneau',[0,5])}${ticketText('panelText','Message du panneau','Ouvrir un ticket',1)}<button type="button" class="button secondary" data-module-action="publishTickets">Publier / actualiser le panneau</button><p class="help-text">Enregistre les réglages avant de publier.</p>`)}`);}
+function ticketSettings(){const s='tickets';value(s);const v=snapshot.runtime.tickets;return form(s,'Tickets privés',`<div class="module-grid-two">${channels(s,'categoryId','Catégorie des tickets',[4])}${channels(s,'logChannelId','Journal et validation',[0])}${roles(s,'staffRoleIds','Rôles qui voient les tickets')}${roles(s,'moderatorRoleIds','Modérateurs des tickets')}</div>${sub('Ouverture',`<div class="module-grid-two">${toggle(s,'validation','Validation avant création')}${toggle(s,'askReason','Demander un motif à l’ouverture')}${toggle(s,'mentionStaff','Mentionner le staff à l’ouverture')}${input(s,'maxOpen','Tickets ouverts par membre',{type:'number',min:1,max:10})}${input(s,'channelTemplate','Nom du ticket',{max:90,help:'Exemple : ticket-{user.name}'})}</div>${ticketText('welcomeMessage','Accueil dans le ticket','Fermer le ticket',4)}`)}${sub('Fermeture & confidentialité',`<div class="module-grid-two">${toggle(s,'askCloseReason','Demander un motif de fermeture')}${toggle(s,'privateStaffThread','Fil privé pour le staff')}${toggle(s,'saveTranscript','Sauvegarder la conversation')}${toggle(s,'deleteOnClose','Supprimer le salon après fermeture')}</div><p class="help-text">Les sauvegardes sont téléchargeables ici par les admins HEXAGONE. Les pièces jointes restent des liens Discord.</p>`)}${sub('Panneau d’ouverture',`${channels(s,'panelChannelId','Salon du panneau',[0,5])}${ticketPanelEditor()}<button type="button" class="button secondary" data-module-action="publishTickets">Publier / actualiser le panneau</button><p class="help-text">Enregistre les réglages avant de publier.</p>`)}`);}
 function statistics(){const s='statistics',v=value(s);return form(s,'Compteurs du serveur',`<p class="help-text">Les compteurs sont des salons vocaux non rejoignables. Actualisation toutes les cinq minutes.</p><div class="module-list">${v.counters.map((c,i)=>`<section class="module-item" data-dom-key="counter-${c.id}"><header><h3>Compteur ${i+1}</h3>${remove(s,'counters',i)}</header><div class="module-grid-two">${select(s,`counters.${i}.type`,'Statistique',[{id:'members',name:'Tous les membres'},{id:'humans',name:'Membres sans les bots'},{id:'bots',name:'Bots'},{id:'voice',name:'Membres en vocal'},{id:'role',name:'Membres avec un rôle'}],{empty:''})}${input(s,`counters.${i}.template`,'Nom du compteur',{max:90,help:'Exemple : Membres : {count}'})}${channels(s,`counters.${i}.categoryId`,'Catégorie',[4])}${role(s,`counters.${i}.roleId`,'Rôle à compter')}${channels(s,`counters.${i}.channelId`,'Vocal existant (facultatif)',[2])}</div></section>`).join('')}</div><div class="button-row">${add(s,'counters','Ajouter un compteur')}<button type="button" class="button secondary" data-module-action="refreshStats">Actualiser les compteurs</button></div><p class="help-text">Retirer un compteur arrête sa mise à jour ; son salon reste en place.</p>`);}
 function greetingSample(text){
  return text.replace(/\{user\.mention\}/g,'@Membre').replace(/\{user(?:\.[a-z]+)?\}/g,'Membre').replace(/\{server\.name\}/g,()=>catalog.guild?.name||'HEXAGONE').replace(/\{count\}/g,String(catalog.guild?.members ?? '—'));
  }
 function greetingText(section){return richText(greetingSample(value(section).message),catalog);}
 function greetingTitle(section){return richTitle(greetingSample(value(section).title),catalog);}
+function ticketPanelEditor(){
+ const s='tickets',embed=value(s).panelEmbed;
+ return `<div class="module-editor-columns ticket-editor">
+  <div>
+   ${toggle(s,'panelEmbed.enabled','Afficher dans un embed')}
+   ${embed.enabled?input(s,'panelEmbed.title','Titre de l’embed',{max:256}):''}
+   ${textarea(s,'panelText',embed.enabled?'Description de l’embed':'Message du panneau',embed.enabled?4096:2000)}
+   ${emojiField(s,'panelText','Insérer un emoji',true)}
+   ${embed.enabled?`<div class="module-grid-two">
+    ${input(s,'panelEmbed.color','Couleur de l’embed',{type:'color'})}
+    ${imageField(s,'panelEmbed.imageUrl','Image de l’embed')}
+   </div>` : extras.imageUpload(s,'panelText',true)}
+  </div>
+  <aside class="discord-preview"><p class="eyebrow">APERÇU</p><div data-ticket-panel-preview>${wholeMessage(ticketPanelMessage(value(s)),catalog)}</div></aside>
+ </div>`;
+}
 function ticketText(path,label,button,style){
  return `<div class="module-editor-columns ticket-editor"><div>${textarea('tickets',path,label)}${emojiField('tickets',path,'Insérer un emoji',true)}${extras.imageUpload('tickets',path,true)}</div><aside class="discord-preview"><p class="eyebrow">APERÇU</p>${previewAuthor}<div class="preview-rich" data-ticket-preview="${path}">${richText(at(value('tickets'),path),catalog,{imageLinks:true})}</div>${previewButtons([{label:button,style}],catalog)}</aside></div>`;
 }
@@ -58,7 +75,9 @@ function updatePreview(section,path){
   patchHTML(document.querySelector('[data-greeting-rich="'+section+'"]'),greetingText(section));
   const image=document.querySelector('[data-preview-image="'+section+':imageUrl"]');
   if(path==='imageUrl'&&image)patchHTML(image,previewImage(value(section).imageUrl)||'<span>＋ Ajouter une image</span>');
- }else if(section==='tickets'&&['welcomeMessage','panelText'].includes(path)){
+ }else if(section==='tickets'&&(path==='panelText'||path.startsWith('panelEmbed.'))){
+  patchHTML(document.querySelector('[data-ticket-panel-preview]'),wholeMessage(ticketPanelMessage(value(section)),catalog));
+ }else if(section==='tickets'&&path==='welcomeMessage'){
   patchHTML(document.querySelector('[data-ticket-preview="'+path+'"]'),richText(at(value(section),path),catalog,{imageLinks:true}));
  }
  paintAccents();
