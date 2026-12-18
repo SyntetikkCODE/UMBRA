@@ -75,3 +75,21 @@ a.preview-mention:hover { background: #4a66ad; color: #fff; }
 .ticket-editor .discord-preview { position: static; }
 @media (max-width: 1450px) { .message-compose { grid-template-columns: minmax(0, 1fr); } .message-preview .discord-preview { position: static; } }
 @media (max-width: 900px) { .message-workspace { grid-template-columns: minmax(0, 1fr); } .message-library { grid-row: 1; } }
+
+.emoji-field { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.emoji-field .emoji-picker { min-width: 0; width: min(100%, 440px); margin: 0; }
+.emoji-picker summary { padding: 7px 0; font-size: 12px; }
+.emoji-selected { display: inline-flex; margin-left: 9px; vertical-align: middle; font-size: 19px; line-height: 1.1; }
+.emoji-selected .preview-emoji { width: 20px; height: 20px; }
+.emoji-picker-panel { display: grid; gap: 10px; padding: 12px; margin-top: 4px; background: #131821; border: 1px solid var(--line); border-radius: 8px; }
+.emoji-picker-panel .emoji-search { width: 100%; }
+.emoji-categories { display: flex; flex-wrap: wrap; gap: 4px; }
+.emoji-categories button { background: #222b3a; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; cursor: pointer; font-size: 10px; }
+.emoji-categories button[aria-pressed="true"], .emoji-categories button:hover { color: #e6efff; border-color: #709ce8; background: #2a426b; }
+.emoji-results { max-height: 240px; overflow: auto; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 3px; }
+.emoji-grid button { display: grid; place-items: center; min-width: 0; min-height: 34px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text); cursor: pointer; font: 20px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.emoji-grid button:hover, .emoji-grid button:focus-visible { background: #263757; border-color: #709ce8; }
+.emoji-grid img { width: 23px; height: 23px; }
+.emoji-results > button { margin-top: 8px; }
+.emoji-results > p { padding: 6px 0; }

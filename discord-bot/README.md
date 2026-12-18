@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.4 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.5 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -167,3 +167,7 @@ Dans ESCOUADES, coche les membres souhaités sous « Adjoints ». Décocher un j
 - Les aperçus affichent le Markdown, les emojis, les liens de salons et les images. Les messages enregistrés restent à droite de l’éditeur.
 - Un bouton peut attribuer plusieurs rôles. Clique à nouveau une fois tous les rôles obtenus pour les retirer ensemble.
 - Le panneau d’un vocal est renvoyé en cas d’échec et le salon se ferme quelques secondes après le dernier départ.
+
+## Sélecteur d’emojis — bot 0.6.5
+
+Les champs de message et les boutons proposent les emojis Unicode et ceux du serveur, avec recherche et catégories. Les données proviennent de Unicode Emoji 17.0 et de CLDR 48 en français. Voir [la licence des données](dashboard/UNICODE-LICENSE.txt).
