@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.3 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.4 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -161,3 +161,9 @@ Cocher « Rester connecté pendant 30 jours » sur la page de connexion pour con
 ## Plusieurs adjoints — bot 0.6.3
 
 Dans ESCOUADES, coche les membres souhaités sous « Adjoints ». Décocher un joueur retire uniquement son rôle. Les chefs et les admins peuvent aussi les nommer dans l’app, via Mon escouade → Gérer → Nommer adjoint. Voir [la validation 0.32](../docs/VALIDATION-0.32.0.md).
+
+## Messages et vocaux temporaires — bot 0.6.4
+
+- Les aperçus affichent le Markdown, les emojis, les liens de salons et les images. Les messages enregistrés restent à droite de l’éditeur.
+- Un bouton peut attribuer plusieurs rôles. Clique à nouveau une fois tous les rôles obtenus pour les retirer ensemble.
+- Le panneau d’un vocal est renvoyé en cas d’échec et le salon se ferme quelques secondes après le dernier départ.
