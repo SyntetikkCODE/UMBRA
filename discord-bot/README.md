@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.7 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.8 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -179,3 +179,9 @@ Dans Tickets → Panneau d’ouverture, active « Afficher dans un embed » pour
 ## Groupes de boutons — bot 0.6.7
 
 Dans Messages interactifs, chaque groupe correspond à une rangée Discord. Ajoute jusqu’à cinq boutons par groupe. Les flèches changent l’ordre et la fenêtre « Modifier » permet de déplacer un bouton vers un autre groupe. Les messages existants gardent leur disposition jusqu’à leur actualisation.
+
+## Navigation, tickets et escouades — bot 0.6.8
+
+- Le menu est organisé par catégories. « Logs des tickets » ouvre directement l’historique.
+- La page Escouades affiche une composition à la fois et place les escouades Discord en tête. Recherche un inscrit pour l’affecter ou glisse un joueur vers un poste ou une escouade.
+- Une temporaire peut être créée avec plusieurs rôles et un nombre de places par rôle.
