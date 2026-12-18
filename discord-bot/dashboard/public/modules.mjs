@@ -1,3 +1,4 @@
+import {buttonEditorSection,buttonGroups,createMessageButtonEditor} from './message-button-editor.mjs';
 import {ticketPanelMessage} from './ticket-panel.mjs';
 import {createExtras} from './extras.mjs';
 import {patchHTML} from './assets/dom-patch.mjs';
@@ -9,7 +10,7 @@ export const moduleCards=[{id:'welcome',title:'Accueil & départs',icon:'users',
 const drafts=new Map();let selectedMessageId=null,snapshot=null,catalog=null,request=null,reload=null,notify=null,render=null,saving=false;
 let ticketQuery='',ticketFilter='all';
 const at=(obj,path)=>path?path.split('.').reduce((v,k)=>v?.[k],obj):obj,set=(obj,path,value)=>{const keys=path.split('.'),key=keys.pop();at(obj,keys.join('.'))[key]=value;};
-function value(section){let d=drafts.get(section);if(!d||!d.dirty&&d.revision!==snapshot.revision){d={value:structuredClone(snapshot.settings[section]),revision:snapshot.revision,dirty:false};drafts.set(section,d);}return d.value;}
+function value(section){if(section===buttonEditorSection)return buttonEditor.values();let d=drafts.get(section);if(!d||!d.dirty&&d.revision!==snapshot.revision){d={value:structuredClone(snapshot.settings[section]),revision:snapshot.revision,dirty:false};drafts.set(section,d);}return d.value;}
 function input(section,path,label,{type='text',max=100,min=0,help='',placeholder=''}={}){const v=at(value(section),path),key=section+'-'+path.replaceAll('.','-');return `<label class="module-field" for="${key}"><span>${e(label)}</span><input id="${key}" type="${type}" data-section="${section}" data-path="${path}" value="${e(v)}" ${type==='number'?`min="${min}" max="${max}"`:`maxlength="${max}"`} placeholder="${e(placeholder)}">${help?`<small>${e(help)}</small>`:''}</label>`;}
 function textarea(section,path,label,max=2000,help=''){return `<label class="module-field"><span>${e(label)}</span><textarea rows="4" maxlength="${max}" data-section="${section}" data-path="${path}">${e(at(value(section),path))}</textarea>${help?`<small>${e(help)}</small>`:''}</label>`;}
 function toggle(section,path,label,help=''){return `<label class="toggle-row module-toggle"><span><strong>${e(label)}</strong>${help?`<small>${e(help)}</small>`:''}</span><input type="checkbox" role="switch" data-section="${section}" data-path="${path}" ${at(value(section),path)?'checked':''}></label>`;}
@@ -58,8 +59,9 @@ function paintAccents(){
   el.style.setProperty('--preview-accent',el.dataset.previewAccent);
  }
 }
-document.addEventListener('hex:render',paintAccents);
+document.addEventListener('hex:render',()=>{buttonEditor.sync();paintAccents();});
 function updatePreview(section,path){
+ if(section===buttonEditorSection){buttonEditor.repaint();return;}
  if(section==='messages'){
   const item=value(section).items.find(m=>m.id===selectedMessageId);
   patchHTML(document.querySelector('[data-message-preview]'),item?wholeMessage(item,catalog):'');
@@ -86,18 +88,6 @@ function messageChannel(message){
  const channel=catalog.channels.find(c=>c.id===message.channelId);
  return channel?'# '+channel.name:'Aucun salon';
 }
-function messageButton(button,i,j){
- const s='messages',p=`items.${i}.buttons.${j}`;
- return `<div class="button-editor module-item" data-dom-key="button-${i}-${j}">
- <div class="module-grid-two">
- ${input(s,p+'.label','Texte du bouton',{max:80})}
- ${select(s,p+'.action','Action',[{id:'role',name:'Ajouter / retirer des rôles'},{id:'link',name:'Ouvrir un lien'},{id:'ticket',name:'Ouvrir un ticket'}],{empty:''})}
- ${button.action!=='link'?select(s,p+'.style','Couleur',[{id:'1',name:'Bleu'},{id:'2',name:'Gris'},{id:'3',name:'Vert'},{id:'4',name:'Rouge'}],{empty:''}):input(s,p+'.url','Lien HTTPS',{type:'url',max:1000})}
- </div>
- ${emojiField(s,p+'.emoji','Choisir un emoji')}
- ${button.action==='role'?roles(s,p+'.roleIds','Rôles du bouton',{grant:true}):''}
- ${remove(s,`items.${i}.buttons`,j)}</div>`;
-}
 function messageEditor(){
  const s='messages',v=value(s),published=new Set(snapshot.runtime.publishedMessages.map(m=>m.id));
  const item=v.items.find(m=>m.id===selectedMessageId)||v.items[0];
@@ -117,8 +107,7 @@ function messageEditor(){
      ${imageField(s,p+'.imageUrl','Grande image')}${imageField(s,p+'.thumbnailUrl','Vignette')}
     </details>
    </div><aside class="message-preview"><p class="eyebrow">APERÇU</p><div class="discord-preview" data-message-preview>${wholeMessage(item,catalog)}</div></aside></div>
-   ${sub('Boutons',`<div class="module-list">${item.buttons.map((b,j)=>messageButton(b,i,j)).join('')}</div>
-    <div class="button-row">${add(s,p+'.buttons','Ajouter un bouton')}</div>`)}
+   ${sub('Boutons',buttonGroups(item,catalog))}
    <div class="button-row">
     <button type="button" class="button secondary" data-module-action="publishMessage" data-id="${e(item.id)}">${published.has(item.id)?'Actualiser sur Discord':'Publier sur Discord'}</button>
     <button type="button" class="button secondary" data-module-duplicate="${e(item.id)}">Dupliquer</button>
@@ -133,8 +122,8 @@ function messageEditor(){
 }
 function readiness(){const cap=catalog.capabilities,notes=[];if(!cap.members)notes.push('Server Members Intent requis pour les arrivées, départs et comptes détaillés.');if(!cap.messageContent)notes.push('Message Content Intent requis pour les archives de tickets.');if(!cap.manageRoles)notes.push('Permission Gérer les rôles manquante.');if(!cap.manageChannels)notes.push('Permission Gérer les salons manquante.');if(!cap.moveMembers)notes.push('Permission Déplacer les membres manquante pour les vocaux temporaires.');return `<div class="module-readiness"><span class="badge ${snapshot.runtime.gateway==='online'?'blue':''}">Discord : ${e(({online:'connecté',connecting:'connexion…',blocked:'accès à vérifier',offline:'déconnecté'})[snapshot.runtime.gateway]||snapshot.runtime.gateway)}</span>${notes.length?`<details><summary>Accès à vérifier (${notes.length})</summary><ul>${notes.map(n=>`<li>${e(n)}</li>`).join('')}</ul><a href="https://discord.com/developers/applications" target="_blank" rel="noopener" class="text-link">Portail développeur Discord</a><button type="button" class="button secondary compact" data-module-action="reconnect">Recharger les accès</button></details>`:''}</div>`;}
 export function moduleContent(page,{community,resourceCatalog,api,onReload,onToast,onRender}){snapshot=community;catalog=resourceCatalog;request=api;reload=onReload;notify=onToast;render=onRender;if(!snapshot||!catalog)return '<div class="loading-card">Chargement des modules…</div>';const title=moduleCards.find(m=>m.id===page)?.title;return `<section id="module-page-${page}" class="page-view"><div class="page-heading"><div><p class="eyebrow">CONFIGURATION DU SERVEUR</p><h1>${e(title)}</h1></div></div>${readiness()}${({welcome:()=>greeting('welcome')+greeting('goodbye'),autoroles:autoRoles,voice,permissions,tickets:()=>ticketSettings()+ticketHistory(),statistics,messages:messageEditor})[page]()}</section>`;}
-function mark(section){const draft=drafts.get(section);draft.dirty=true;const node=document.querySelector('[data-dirty="'+section+'"]');if(node)node.textContent='Modifications non enregistrées.';}
-function update(event){const node=event.target,section=node.dataset.section;if(!section)return;const d=value(section);if(node.dataset.path){const path=node.dataset.path,v=node.type==='checkbox'?node.checked:node.type==='number'||path.endsWith('.style')?Number(node.value):node.value;set(d,path,v);mark(section);const preview=document.querySelector('[data-preview="'+section+':'+path+'"]');if(preview)preview.textContent=v;updatePreview(section,path);if(path==='enabled'||path.endsWith('.enabled')||path.endsWith('.panel')||node.type==='select-one'&&path.endsWith('.action'))render();}
+function mark(section){if(section===buttonEditorSection)return;const draft=drafts.get(section);draft.dirty=true;const node=document.querySelector('[data-dirty="'+section+'"]');if(node)node.textContent='Modifications non enregistrées.';}
+function update(event){const node=event.target,section=node.dataset.section;if(!section)return;const d=value(section);if(node.dataset.path){const path=node.dataset.path,v=node.type==='checkbox'?node.checked:node.type==='number'||path.endsWith('.style')?Number(node.value):node.value;set(d,path,v);mark(section);const preview=document.querySelector('[data-preview="'+section+':'+path+'"]');if(preview)preview.textContent=v;updatePreview(section,path);if(path==='enabled'||path.endsWith('.enabled')||path.endsWith('.panel')||node.type==='select-one'&&(path==='action'||path.endsWith('.action')))render();}
  if(node.dataset.array){const path=node.dataset.array,items=at(d,path);set(d,path,node.checked?[...items,node.value]:items.filter(v=>v!==node.value));mark(section);const summary=node.closest('details')?.querySelector('summary');if(summary)summary.textContent=at(d,path).length+' rôle(s) sélectionné(s)';render();}
  if(node.dataset.multiple){set(d,node.dataset.multiple,[...node.selectedOptions].map(o=>o.value));mark(section);}}
 document.addEventListener('input',event=>{if(event.target.matches('.role-filter')){const query=event.target.value.toLocaleLowerCase('fr');for(const label of event.target.parentElement.querySelectorAll('.multi-option'))label.hidden=!label.dataset.roleName.includes(query);}else if(!['checkbox','select-one','select-multiple'].includes(event.target.type))update(event);});
@@ -145,4 +134,9 @@ document.addEventListener('click',async event=>{const selection=event.target.clo
  if(node.dataset.moduleAction){if(saving)return;if(node.dataset.moduleAction!=='createHub'&&[...drafts.values()].some(d=>d.dirty)){notify('Enregistre ou recharge tes modifications avant cette action.',true);return;}const body={action:node.dataset.moduleAction,id:node.dataset.id};if(body.action==='createHub'){const category=value('voice').hubs.find(h=>h.categoryId)?.categoryId;if(!category){notify('Choisis une catégorie dans le formulaire du générateur.',true);return;}body.categoryId=category;}saving=true;node.disabled=true;try{const result=await request('modules/action',body);if(body.action==='createHub'){const draft=value('voice'),hub=draft.hubs.find(h=>h.categoryId===body.categoryId&&!h.channelId);if(hub){hub.channelId=result.result.id;mark('voice');}}await reload();notify(body.action==='createHub'?'Générateur créé. Sélectionne-le dans la liste des vocaux.':'Action effectuée.');}catch(error){notify(error.message,true);}finally{saving=false;node.disabled=false;render();}}});
 
 const extras=createExtras({e,ic,value,input,textarea,toggle,roles,channels,select,form,sub,remove,add,mark,render:()=>render(),notify:(...a)=>notify(...a),request:(...a)=>request(...a),getCatalog:()=>catalog,getSnapshot:()=>snapshot});
+const buttonEditor=createMessageButtonEditor({
+ getMessage:()=>value('messages').items.find(item=>item.id===selectedMessageId),
+ getCatalog:()=>({...catalog,ticketsEnabled:snapshot.settings.tickets.enabled}),
+ input,select,roles,emoji:emojiField,mark,render:()=>render()
+});
 function imageField(...args){return extras.imageField(...args);}function emojiField(...args){return extras.emojiField(...args);}function advancedVoice(){return extras.advancedVoice();}function ticketHistory(){return extras.ticketHistory();}function hubDefaults(){return extras.hubDefaults();}

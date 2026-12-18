@@ -1,3 +1,4 @@
+import {messageButtonRows} from './message-button-rows.mjs';
 import {MarkdownIt} from './assets/chat-vendor.mjs';
 
 export const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -112,16 +113,16 @@ export function previewImage(url, className = 'preview-image') {
   return src ? '<img class="' + className + '" src="' + escapeHTML(src) + '" alt="Image du message" referrerpolicy="no-referrer">' : '';
 }
 
-export function previewButtons(buttons, catalog) {
-  const rows = [];
-  for (let i=0;i<buttons.length;i+=5) {
-    rows.push('<div class="preview-button-row">' + buttons.slice(i,i+5).map(button => {
-      const style = button.action === 'link' ? 5 : Number(button.style) || 2;
-      return '<span class="preview-discord-button" data-tone="' + style + '">' +
-        previewEmoji(button.emoji,catalog) + escapeHTML(button.label || 'Bouton') + (style === 5 ? ' ↗' : '') + '</span>';
-    }).join('') + '</div>');
-  }
-  return rows.join('');
+export function previewButton(button,catalog){
+ const style = button.action === 'link' ? 5 : Number(button.style) || 2;
+ return '<span class="preview-discord-button" data-tone="' + style + '">' +
+   previewEmoji(button.emoji,catalog) + escapeHTML(button.label || 'Bouton') + (style === 5 ? ' ↗' : '') + '</span>';
+}
+
+export function previewButtons(buttons,catalog,buttonRows){
+ return messageButtonRows({buttons,buttonRows}).map(row =>
+   '<div class="preview-button-row">'+row.map(button=>previewButton(button,catalog)).join('')+'</div>'
+ ).join('');
 }
 
 export const previewAuthor = '<div class="preview-author"><img src="assets/logo.png" alt="" width="28" height="28"><strong>HEXAGONE</strong><span>APP</span></div>';
@@ -135,5 +136,5 @@ export function wholeMessage(message, catalog) {
       (message.title ? '<div class="preview-rich preview-title">' + richText(message.title,catalog) + '</div>' : '') +
       (message.description ? '<div class="preview-rich">' + richText(message.description,catalog) + '</div>' : '') +
       previewImage(message.imageUrl) + (message.footer ? '<small>' + escapeHTML(message.footer) + '</small>' : '') + '</div>' : '') +
-    previewButtons(message.buttons || [],catalog);
+    previewButtons(message.buttons || [],catalog,message.buttonRows);
 }

@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.6 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.7 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -175,3 +175,7 @@ Les champs de message et les boutons proposent les emojis Unicode et ceux du ser
 ## Panneau de tickets — bot 0.6.6
 
 Dans Tickets → Panneau d’ouverture, active « Afficher dans un embed » pour ajouter un titre, une couleur et une image. Enregistre puis clique sur « Publier / actualiser le panneau » pour mettre à jour le message Discord existant.
+
+## Groupes de boutons — bot 0.6.7
+
+Dans Messages interactifs, chaque groupe correspond à une rangée Discord. Ajoute jusqu’à cinq boutons par groupe. Les flèches changent l’ordre et la fenêtre « Modifier » permet de déplacer un bouton vers un autre groupe. Les messages existants gardent leur disposition jusqu’à leur actualisation.

@@ -93,3 +93,27 @@ a.preview-mention:hover { background: #4a66ad; color: #fff; }
 .emoji-grid img { width: 23px; height: 23px; }
 .emoji-results > button { margin-top: 8px; }
 .emoji-results > p { padding: 6px 0; }
+
+.message-button-groups { display: grid; gap: 12px; }
+.message-button-groups > button { justify-self: start; }
+.message-button-group { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #141a24; }
+.message-button-group header, .message-button-group header > div:first-child, .message-button-item, .button-group-actions {
+  display: flex; align-items: center; gap: 7px;
+}
+.message-button-group header, .message-button-item { justify-content: space-between; flex-wrap: wrap; }
+.message-button-group header small { color: var(--muted); font-size: 10px; }
+.message-button-group > button { justify-self: start; }
+.button-group-items { display: grid; gap: 6px; }
+.message-button-item { padding: 6px; border-radius: 6px; background: #1d2736; }
+.message-button-item > .preview-discord-button { max-width: 100%; }
+.button-group-actions .button-order { min-width: 29px; justify-content: center; padding-inline: 5px; }
+.button-group-actions button:disabled { opacity: .35; cursor: default; }
+.message-button-dialog { width: min(535px, calc(100vw - 28px)); }
+.message-button-dialog [data-button-editor-body] > .emoji-field { margin-bottom: 15px; }
+.message-button-dialog .emoji-field label { flex-direction: row; margin: 0; }
+.button-editor-preview { padding: 10px; margin: 0 0 16px; background: #121721; border: 1px solid var(--line); border-radius: 6px; }
+.button-style-options { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 7px; }
+.button-style-options legend { margin-bottom: 7px; font-size: 12px; color: var(--muted); }
+.button-style-options button { border: 1px solid transparent; cursor: pointer; }
+.button-style-options button[aria-pressed="true"] { border-color: #fff; outline: 1px solid #fff; }
+.message-button-dialog footer { display: flex; }
