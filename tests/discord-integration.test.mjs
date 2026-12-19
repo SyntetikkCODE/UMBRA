@@ -64,3 +64,53 @@ test('The HTTP interaction endpoint verifies raw signatures and acknowledges slo
 test('The live squad editor preserves selected values and removes controls when cancelled',async t=>{const s=await setup(t),store=new RosterStore(path.join(s.dir,'editor'));await store.open();const controller=new Controller({config:{applicationId:app,guildId:guild,squadLeadRoleId:leadRole},store,now:s.now});let id=2000000000000000000n;const event=(action,values)=>({application_id:app,guild_id:guild,id:String(id++),token:'test',type:3,member:{user:{id:lead},roles:[leadRole],permissions:'0'},data:{custom_id:'hex:'+day+':'+action,values}});controller.dispatch(event('squad'));let r=controller.dispatch(event('draft-type',['INFANTERIE']));assert.deepEqual(r.response.data.components[0].components[0].options.filter(o=>o.default).map(o=>o.value),['INFANTERIE']);r=controller.dispatch(event('draft-leader',['Medic']));assert.deepEqual(r.response.data.components[1].components[0].options.filter(o=>o.default).map(o=>o.value),['Medic']);assert.equal(r.response.data.components[2].components[0].options.some(o=>o.default),false);const cancelled=controller.dispatch(event('draft-cancel'));assert.deepEqual(cancelled.response.data.components,[]);assert.deepEqual(cancelled.response.data.embeds,[]);assert.match(controller.dispatch(event('draft-type',['FOB'])).response.data.content,/Rouvre/);});
 
 test('Account linking accepts the copied command in a private Discord modal without a channel message',async t=>{const s=await setup(t),store=new RosterStore(path.join(s.dir,'link-modal'));await store.open();const claims=[],replies=[],controller=new Controller({config:{applicationId:app,guildId:guild,squadLeadRoleId:leadRole},store,now:s.now,hexagone:{claim:async(...args)=>claims.push(args)},discord:{editReply:async(...args)=>replies.push(args)}});controller.synchronize=async()=>{};let id=3000000000000000000n;const event=(action,code)=>({application_id:app,guild_id:guild,id:String(id++),token:'test',type:code?5:3,member:{user:{id:member},roles:[],permissions:'0'},data:{custom_id:'hex:'+day+':'+action,components:code?[{type:18,component:{type:4,custom_id:'code',value:code}}]:undefined}});const form=controller.dispatch(event('link-form')).response;assert.equal(form.type,9);assert.equal(form.data.components[1].component.custom_id,'code');for(const code of ['ABCDEF123456ABCDEF123456','/hex-lier ABCDEF123456ABCDEF123456']){const result=controller.dispatch(event('link-submit',code));assert.equal(result.response.type,5);assert.equal(result.response.data.flags,64);await result.run();}assert.deepEqual(claims,[[member,'ABCDEF123456ABCDEF123456'],[member,'ABCDEF123456ABCDEF123456']]);assert.equal(replies.length,2);assert.equal(store.get(day).signups.length,0);});
+
+test('A non-admin Discord leader can recruit into a staff-edited squad without replacing its composition',async t=>{
+ const s=await setup(t),secret='1'.repeat(64);
+ await link(s,s.b,lead);
+ await link(s,s.a,member);
+ const planned=plan({a:s.b,b:s.a});
+ const ids=planned.squads[0];
+ const night=changeNight(planned,{type:'unselectPlayer',squadId:ids.id,slotId:ids.slots[1].id},{discordId:lead,canLead:true},open);
+ const reconciled=reconcileNight(night,{links:new Map([[lead,s.b],[member,s.a]]),eligibleLeaders:new Set([lead])},open);
+ await s.integration.apply(payload(reconciled));
+ const original=s.accounts.db.state.squads[0];
+ const newSlot={id:'staff-slot',role:'Builders',playerId:null};
+ await s.accounts.action({type:'edit',squadId:original.id,name:'REPRIS PAR LE STAFF',kind:original.type,
+  mood:original.mood,slots:[...original.slots,newSlot]},s.b);
+ const edit=s.accounts.db.state.squads[0];
+ const api=await startApi({dataDir:s.dir,port:0,joinCode:'test',apiKey:'test',apiSecret:'a'.repeat(64),
+  livekitUrl:'http://127.0.0.1:65530',publicVoiceUrl:'ws://127.0.0.1:65530',discord:{secret},
+  discordClock:s.now,discordActiveSquads:()=>new Set()});
+ s.closers.push(()=>api.close());
+ const hex=new HexagoneClient('http://127.0.0.1:'+api.port,secret);
+ const raw=await fetch('http://127.0.0.1:'+api.port+'/integrations/discord/bot/recruit-protected',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ assert.equal(raw.status,403);
+ await assert.rejects(hex.recruitProtected({day,squadId:edit.id,slotId:newSlot.id,leaderDiscordId:member,memberDiscordId:lead}),/chef actuel/);
+ const store=new RosterStore(path.join(s.dir,'protected-roster'));
+ await store.open();
+ await store.update(day,()=>({...reconciled,appliedRevision:reconciled.revision,appliedPlan:reconciled.plan}));
+ const replies=[];
+ const controller=new Controller({config:{applicationId:app,guildId:guild,squadLeadRoleId:leadRole},store,
+  now:s.now,hexagone:hex,discord:{get:async()=>({roles:[leadRole]}),editReply:async(i,p)=>replies.push(p)},
+  publisher:{refresh:async()=>{}}});
+ const actor={discordId:lead,canLead:true};
+ const interaction=value=>({data:{values:[value]}});
+ await controller.managePlayers('players',interaction(),actor,day);
+ assert.equal(replies.at(-1).embeds[0].title,'REPRIS PAR LE STAFF');
+ await controller.managePlayers('players-slot',interaction(newSlot.id),actor,day);
+ await controller.managePlayers('players-candidate',interaction(member),actor,day);
+ await controller.managePlayers('players-assign',interaction(),actor,day);
+ const actual=api.accounts.db.state.squads.find(q=>q.id===edit.id);
+ assert.deepEqual(actual,{...edit,slots:edit.slots.map(slot=>slot.id===newSlot.id?{...slot,playerId:s.a}:slot)});
+ assert.equal(api.accounts.db.state.players.find(p=>p.id===s.b).admin,false);
+ assert.ok((await hex.snapshot()).protectedSquadIds.includes(edit.id));
+ await assert.rejects(hex.recruitProtected({day,squadId:edit.id,slotId:newSlot.id,leaderDiscordId:lead,removePlayerId:s.b}),/a changé/);
+ const remove=replies.at(-1).components.flatMap(row=>row.components).find(c=>c.custom_id.endsWith('players-remove'));
+ await controller.managePlayers('players-remove',interaction(remove.options[0].value),actor,day);
+ assert.deepEqual(api.accounts.db.state.squads.find(q=>q.id===edit.id),edit);
+ s.setClock(cutoff);
+ await assert.rejects(hex.recruitProtected({day,squadId:edit.id,slotId:newSlot.id,leaderDiscordId:lead,memberDiscordId:member}),/20 h 30/);
+ await assert.rejects(controller.managePlayers('players',interaction(),actor,day),/Escouades.*Affecter/);
+});

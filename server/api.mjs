@@ -107,6 +107,18 @@ export async function startApi(config) {
     if(!discordEnabled||!local||!equal(req.headers.authorization,'Bot '+config.discord.secret))return reply(403,{error:'Accès intégration refusé.'});
     if(req.method==='POST'&&route.endsWith('/admin-squads')){const before=new Map(accounts.db.state.players.map(p=>[p.id,memberships(accounts.db.state,p.id).map(q=>q.id).sort().join('|')]));const result=body.action?await dashboardSquads.action(body):dashboardSquads.snapshot(body.userId);if(body.action){for(const [playerId,target]of visits){const p=accounts.db.state.players.find(p=>p.id===playerId);if(target!=='lobby'&&(!accounts.db.state.squads.some(q=>q.id===target)||!p?.admin&&!belongsToSquad(accounts.db.state,target,playerId)))visits.delete(playerId);}for(const [playerId,target]of forcedDestinations)if(before.get(playerId)!==memberships(accounts.db.state,playerId).map(q=>q.id).sort().join('|')||target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);await reconcile();notify();}return reply(200,result);}
     if(req.method==='GET'&&route.endsWith('/snapshot'))return reply(200,discord.snapshot(activeSquads()));
+    if(req.method==='POST'&&route==='/integrations/discord/bot/recruit-protected'){
+     const result=await discord.recruitProtected(body);
+     if(result.changed){
+      forced.clear(result.playerId);
+      const visit=visits.get(result.playerId);
+      const state=accounts.db.state;
+      if(visit&&visit!=='lobby'&&!state.players.find(p=>p.id===result.playerId)?.admin&&!belongsToSquad(state,visit,result.playerId))visits.delete(result.playerId);
+      await reconcile();
+      notify();
+     }
+     return reply(200,result);
+    }
     if(req.method==='POST'&&route.endsWith('/claim'))return reply(200,await discord.claimLink(body));
     if(req.method==='POST'&&route.endsWith('/daily-reset')){const result=await discord.resetDay(body);if(result.changed){for(const [playerId,target]of forcedDestinations)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))forced.clear(playerId);for(const [playerId,target]of visits)if(target!=='lobby'&&!accounts.db.state.squads.some(q=>q.id===target))visits.delete(playerId);await reconcile();notify();}return reply(200,result);}
     if(req.method==='POST'&&route.endsWith('/finalize')){const result=await discord.finalize(body);if(result.changed){await reconcile();notify();}return reply(200,result);}

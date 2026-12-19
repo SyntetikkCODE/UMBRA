@@ -85,13 +85,14 @@ export function changeNight(night,action,actor,now=new Date()){
 }
 
 // Only Squad Leads select players. Existing confirmed placements are migrated once.
-export function allocateNight(night,{links,eligibleLeaders,occupiedTemporaryIds=new Set()},now=new Date()){
+export function allocateNight(night,{links,eligibleLeaders,occupiedTemporaryIds=new Set(),protectedSquadIds=new Set()},now=new Date()){
  validateNight(night);if(!(links instanceof Map)||!(eligibleLeaders instanceof Set)||!(occupiedTemporaryIds instanceof Set))fail('Les liaisons et droits des chefs doivent être vérifiés.');
  const linked=[...links.values()];if(linked.some(id=>!text(id))||new Set(linked).size!==linked.length)fail('Les liaisons HEXAGONE doivent être uniques.');
  if(night.frozenAt||['locked','past'].includes(nightPhase(night.day,now)))return structuredClone(night.appliedPlan||emptyPlan());
  const active=night.signups.filter(p=>!p.late).sort(chronological),registered=new Map(active.map(p=>[p.discordId,p])),assigned=new Set(),slotsUsed=new Set(),waiting=[],squads=[],assignments=[];
  const available=p=>links.has(p.discordId)&&!occupiedTemporaryIds.has(links.get(p.discordId));
  for(const q of [...night.squads].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
+  if(protectedSquadIds.has(q.id))continue;
   const lead=registered.get(q.leaderDiscordId);if(!lead||!eligibleLeaders.has(q.leaderDiscordId)||!available(lead))continue;
   squads.push(structuredClone(q));const slot=q.slots[0];assignments.push({discordId:lead.discordId,playerId:links.get(lead.discordId),squadId:q.id,slotId:slot.id,role:slot.role,leader:true});assigned.add(lead.discordId);slotsUsed.add(slot.id);
  }

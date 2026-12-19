@@ -17,6 +17,7 @@ export class HexagoneClient{
  async request(route,body){let response;try{response=await this.fetcher(this.base+route,{method:body===undefined?'GET':'POST',redirect:'error',headers:{Authorization:'Bot '+this.secret,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});}catch{throw new Error('HEXAGONE ne répond pas. Ton inscription reste enregistrée.');}const data=await response.json();if(!response.ok)throw Object.assign(new Error(data.error||'Synchronisation HEXAGONE refusée.'),{status:response.status});return data;}
  snapshot(){return this.request('snapshot');}
  adminSquads(body){return this.request('admin-squads',body);}
+ recruitProtected(body){return this.request('recruit-protected',body);}
  resetDay(day){return this.request('daily-reset',{day});}
  claim(discordId,code){return this.request('claim',{discordId,code});}
  sync(payload){return this.request('sync',payload);}

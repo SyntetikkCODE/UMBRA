@@ -1,6 +1,6 @@
 import {PREDEFINED_ROLES} from '../src/roles.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {validateState,operationForSquad,deputyIds} from '../src/model.mjs';
+import {reduce,validateState,operationForSquad,deputyIds} from '../src/model.mjs';
 import {validateDay,canSynchronize,parisClock,nightPhase} from '../discord-bot/schedule.mjs';
 import {validatePlan,APP_SQUAD_TYPES} from '../discord-bot/roster.mjs';
 const snowflake=id=>typeof id==='string'&&/^\d{16,22}$/.test(id);
@@ -72,6 +72,44 @@ export class DiscordIntegration{
    for(const t of q.slots)if(t.playerId)visiblePlan.assignments.push({discordId:discordIds.get(t.playerId)||'hex:'+t.playerId,playerId:t.playerId,squadId:q.id,slotId:t.id,role:t.role,leader:q.leaderId===t.playerId});
   }
   return {day,links,visiblePlan,players:(state?.players||[]).map(p=>({id:p.id,name:p.name})),occupiedTemporaryIds:[...new Set((state?.squads||[]).filter(q=>q.formation!=='fixed'&&!editable.has(q.id)&&!obsolete.has(q.id)).flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[])))],protectedSquadIds:[...protectedIds],appliedRevision:metadata(db).nights[day]?.revision??null,applied:metadata(db).nights[day]?.plan?{revision:metadata(db).nights[day].revision,plan:structuredClone(metadata(db).nights[day].plan),at:metadata(db).nights[day].appliedAt}:null};
+ }
+ recruitProtected({day,squadId,slotId,leaderDiscordId,memberDiscordId,removePlayerId}){
+  return this.accounts.serialized(async()=>{
+   const open=()=>canSynchronize(day,this.now());
+   if(!open())throw new Error('Les affectations Discord sont fermées après 20 h 30.');
+   if(!snowflake(leaderDiscordId)||typeof squadId!=='string'||typeof slotId!=='string'||
+     (removePlayerId===undefined?!snowflake(memberDiscordId):typeof removePlayerId!=='string')){
+    throw new Error('Affectation Discord invalide.');
+   }
+   const db=structuredClone(this.accounts.db),data=metadata(db),state=db.state;
+   const squad=state?.squads.find(q=>q.id===squadId&&q.formation==='temporary');
+   const leader=data.links.find(link=>link.discordId===leaderDiscordId);
+   if(!squad||!leader||squad.leaderId!==leader.playerId||!data.nights[day]?.squadIds.includes(squadId)){
+    throw new Error('Seul le chef actuel peut gérer les joueurs de cette squad du soir.');
+   }
+   if(!this.ownership(day).protectedIds.has(squadId)){
+    throw new Error('La squad a changé. Actualise la liste des postes.');
+   }
+   const slot=squad.slots.find(t=>t.id===slotId);
+   if(!slot)throw new Error('Ce poste n’existe plus.');
+   let action;
+   if(removePlayerId!==undefined){
+    if(slot.playerId!==removePlayerId||slot.playerId===squad.leaderId){
+     throw new Error('Le joueur de ce poste a changé ou est chef de la squad.');
+    }
+    action={type:'remove',squadId,playerId:removePlayerId};
+   }else{
+    const playerId=data.links.find(link=>link.discordId===memberDiscordId)?.playerId;
+    if(!playerId)throw new Error('Ce joueur doit lier son compte HEXAGONE.');
+    if(slot.playerId===playerId)return {changed:false,playerId};
+    action={type:'assign',squadId,slotId,playerId};
+   }
+   const next=reduce({...state,currentUserId:leader.playerId},action);
+   db.state={...next,currentUserId:state.currentUserId};
+   if(!open())throw new Error('Le verrouillage de 20 h 30 est atteint.');
+   await this.accounts.commit(db);
+   return {changed:true,playerId:action.playerId};
+  });
  }
  apply({day,revision,plan,eligibleLeaderIds},activeSquadIds=new Set()){return this.accounts.serialized(async()=>{
   validateDay(day);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Les affectations automatiques sont fermées après 20 h 30.');

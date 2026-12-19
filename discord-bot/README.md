@@ -2,7 +2,7 @@
 
 ## État
 
-Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.8 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
+Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.9 est accessible sur [hexagone.lotus-order.fr/bot/](https://hexagone.lotus-order.fr/bot/), avec les comptes admins HEXAGONE. Les comptes rendus de validation sont conservés dans `docs/VALIDATION-DISCORD-*.md`.
 
 ## Utilisation
 
@@ -185,3 +185,7 @@ Dans Messages interactifs, chaque groupe correspond à une rangée Discord. Ajou
 - Le menu est organisé par catégories. « Logs des tickets » ouvre directement l’historique.
 - La page Escouades affiche une composition à la fois et place les escouades Discord en tête. Recherche un inscrit pour l’affecter ou glisse un joueur vers un poste ou une escouade.
 - Une temporaire peut être créée avec plusieurs rôles et un nombre de places par rôle.
+
+## Recrutement d’une squad retouchée — bot 0.6.9
+
+Avant 20 h 30, le chef actuel d’une squad du soir peut y affecter des joueurs depuis Discord même si sa composition a été modifiée dans HEXAGONE. Les places et les affectations sont vérifiées dans l’app.
