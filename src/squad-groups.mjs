@@ -1,15 +1,13 @@
-export const FORMATION_GROUPS=[{id:'fixed',label:'Squads fixes'},{id:'temporary',label:'Squads temporaires'}];
-export const formationId=q=>q?.formation==='fixed'?'fixed':'temporary';
 export function squadGroups(state,squads=state.squads){
  const operations=(state.operations||[]).map(o=>({id:'operation:'+o.id,label:o.name,operation:o,squads:squads.filter(q=>o.squadIds.includes(q.id))}));
  const enrolled=new Set((state.operations||[]).flatMap(o=>o.squadIds));
- return [...operations,...FORMATION_GROUPS.map(g=>({...g,squads:squads.filter(q=>!enrolled.has(q.id)&&formationId(q)===g.id)}))];
+ return [...operations,{id:'squads',label:'SQUAD',squads:squads.filter(q=>!enrolled.has(q.id))}];
 }
 export function channelGroup(state,channel){
  const q=channel?.scope==='squad'&&state.squads.find(q=>q.id===channel.squadId);
  if(!q)return 'team';
  const operation=(state.operations||[]).find(o=>o.squadIds.includes(q.id));
- return operation?'operation:'+operation.id:formationId(q);
+ return operation?'operation:'+operation.id:'squads';
 }
 export class GroupPreferences{
  constructor(key,storage=globalThis.localStorage){this.key=key;this.storage=storage;}

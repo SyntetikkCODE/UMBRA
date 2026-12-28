@@ -107,9 +107,9 @@ export class Accounts {
     await this.commit(db);return this.session(userId).state;
   }); }
   validateImport(candidate,userId=this.userId) {
-    this.admin(userId);validateState(candidate);
+    this.admin(userId);candidate=validateState(upgradeState(candidate));
     if(candidate.demo || candidate.players.length!==this.db.accounts.length || candidate.players.some(p=>!this.db.accounts.some(a=>a.id===p.id))) throw new Error('Cette sauvegarde contient des profils qui ne correspondent pas aux comptes créés ici. Les anciennes démonstrations ne sont pas importées.');
-    const next={...upgradeState(candidate),demo:false,currentUserId:userId,players:structuredClone(this.db.state.players)};
+    const next={...candidate,demo:false,currentUserId:userId,players:structuredClone(this.db.state.players)};
     validateState(next);return next;
   }
   replace(candidate,userId=this.userId) { return this.serialized(async()=>{const next=this.validateImport(candidate,userId),db=structuredClone(this.db);db.state=next;await this.commit(db);return this.session(userId).state;}); }

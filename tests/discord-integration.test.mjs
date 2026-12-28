@@ -27,6 +27,22 @@ test('More than sixteen unselected players produce bounded unled infantry squads
  s.setClock(cutoff);await s.integration.finalize({day,signups});assert.deepEqual(s.accounts.db.state.squads.map(q=>q.slots.length),[16,1]);assert.ok(s.accounts.db.state.squads.every(q=>q.leaderId===null));assert.equal(s.accounts.db.state.operations[0].squadIds.length,2);
 });
 
+test('A Discord Hélico receives the pilot icon and keeps its type in the visible plan after a staff edit and a new sync',async t=>{
+ const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);
+ const n=plan(s),helico=n.plan.squads[0];
+ helico.type='HELICO';helico.name='ALPHA';
+ await s.integration.apply(payload(n));
+ const q=s.accounts.db.state.squads[0];
+ assert.equal(q.type,'Appui');assert.equal(q.icon,'box');assert.equal(s.integration.snapshot().visiblePlan.squads[0].type,'HELICO');
+ await s.accounts.action({type:'edit',squadId:q.id,name:'ALPHA 2',kind:q.type,mood:q.mood,icon:'squad'},s.a);
+ await s.integration.apply({...payload(n),revision:n.revision+1,plan:{squads:[],assignments:[],waiting:[]}});
+ const reopened=new Accounts(s.dir);await reopened.open();
+ const snapshot=new DiscordIntegration(reopened,{now:()=>open}).snapshot();
+ assert.equal(snapshot.visiblePlan.squads[0].type,'HELICO');
+ assert.equal(snapshot.visiblePlan.squads[0].name,'ALPHA 2');
+ assert.deepEqual(snapshot.protectedSquadIds,[q.id]);
+});
+
 test('A manually edited bot squad stays visible with its actual players while automatic writes remain blocked',async t=>{
  const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);const n=plan(s);await s.integration.apply(payload(n));const q=s.accounts.db.state.squads[0];await s.accounts.action({type:'deputy',squadId:q.id,playerId:s.b},s.a);const snap=s.integration.snapshot();assert.ok(snap.protectedSquadIds.includes(q.id));assert.equal(snap.visiblePlan.squads[0].id,q.id);assert.equal(snap.visiblePlan.assignments.length,2);assert.ok(snap.visiblePlan.assignments.some(a=>a.playerId===s.b));await assert.rejects(s.integration.apply({...payload(n),revision:n.revision+1}),/manuellement/);
  const {dailyMessage}=await import('../discord-bot/messages.mjs');const shown=dailyMessage({...n,appliedPlan:{squads:[],assignments:[],waiting:[]},visiblePlan:snap.visiblePlan},open,{names:new Map([[lead,'Chief'],[member,'Member']])});assert.equal(shown.embeds[0].fields[0].name,'EN ATTENTE · 0');assert.ok(shown.embeds[0].fields.some(f=>f.value.includes('Member')));
@@ -46,7 +62,16 @@ test('Operation finalization leaves manually enrolled squads alone and never cre
 
 test('Discord link codes are hashed, expire, are consumed once and survive reopening without exposing passwords',async t=>{const s=await setup(t),{code}=await s.integration.startLink(s.a);assert.notEqual(s.accounts.db.discordIntegration.codes[0].hash,code);await s.integration.claimLink({discordId:lead,code});await assert.rejects(s.integration.claimLink({discordId:lead,code}),/invalide/);const reopened=new Accounts(s.dir);await reopened.open();assert.equal(new DiscordIntegration(reopened).status(s.a).discordId,lead);const json=JSON.stringify(s.integration.snapshot());assert.ok(!/salt|hash|password|codes/.test(json));const another=await s.integration.startLink(s.b);s.setClock(new Date(open.getTime()+600001));await assert.rejects(s.integration.claimLink({discordId:member,code:another.code}),/expiré/);});
 test('A Discord account cannot take another linked account and unlinking requires its own authenticated user',async t=>{const s=await setup(t);await link(s,s.a,lead);const {code}=await s.integration.startLink(s.b);await assert.rejects(s.integration.claimLink({discordId:lead,code}),/déjà/);await assert.rejects(s.integration.unlink('missing'),/Connecte/);await s.integration.unlink(s.a);assert.equal(s.integration.status(s.a).linked,false);await s.integration.claimLink({discordId:lead,code});assert.equal(s.integration.status(s.b).linked,true);});
-test('Bot writes preserve fixed assignments and credentials, create no bot account, and are idempotent',async t=>{const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);await s.accounts.action({type:'create',formation:'fixed',name:'FIXED',role:'Medic',roles:['Infanterie'],kind:'Infanterie',mood:'Tactique'},s.a);const fixed=s.accounts.db.state.squads[0];await s.accounts.action({type:'assign',squadId:fixed.id,slotId:fixed.slots[1].id,playerId:s.b},s.a);const savedFixed=structuredClone(s.accounts.db.state.squads.find(q=>q.id===fixed.id)),credentials=structuredClone(s.accounts.db.accounts),n=plan(s),result=await s.integration.apply(payload(n));assert.equal(result.changed,true);assert.deepEqual(s.accounts.db.accounts,credentials);assert.deepEqual(s.accounts.db.state.squads.find(q=>q.id===fixed.id),savedFixed);assert.equal(s.accounts.db.accounts.length,2);assert.equal(s.accounts.db.state.squads.filter(q=>q.formation==='temporary').length,1);const before=structuredClone(s.accounts.db);assert.equal((await s.integration.apply(payload(n))).changed,false);assert.deepEqual(s.accounts.db,before);});
+test('Bot writes preserve unrelated squads and credentials, create no bot account, and are idempotent',async t=>{
+ const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);
+ const unrelated=(await s.accounts.register({name:'OtherPlayer',password:'isolated-password'})).state.currentUserId;
+ const state=await s.accounts.action({type:'create',name:'MANUAL',role:'Medic',roles:['Infanterie'],kind:'Infanterie',mood:'Tactique'},unrelated);
+ const saved=state.squads[0],credentials=structuredClone(s.accounts.db.accounts),n=plan(s),result=await s.integration.apply(payload(n));
+ assert.equal(result.changed,true);assert.deepEqual(s.accounts.db.accounts,credentials);
+ assert.deepEqual(s.accounts.db.state.squads.find(q=>q.id===saved.id),saved);assert.equal(s.accounts.db.accounts.length,3);
+ assert.equal(s.accounts.db.state.squads.filter(q=>q.formation==='temporary').length,2);
+ const before=structuredClone(s.accounts.db);assert.equal((await s.integration.apply(payload(n))).changed,false);assert.deepEqual(s.accounts.db,before);
+});
 test('Bot cannot impersonate an unlinked player or apply a squad without its verified Discord leader',async t=>{const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);const n=plan(s),bad=structuredClone(n);bad.plan.assignments[1].playerId=s.a;await assert.rejects(s.integration.apply(payload(bad)));await assert.rejects(s.integration.apply({...payload(n),eligibleLeaderIds:[]}),/confirmé/);assert.equal(s.accounts.db.state.squads.length,0);});
 test('An existing manual temporary assignment is never removed to make room for a bot assignment',async t=>{const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);await s.accounts.action({type:'create',formation:'temporary',name:'MANUAL',role:'Medic',roles:[],kind:'Infanterie',mood:'Tactique'},s.b);const before=structuredClone(s.accounts.db.state);assert.ok(s.integration.snapshot().occupiedTemporaryIds.includes(s.b));await assert.rejects(s.integration.apply(payload(plan(s))),/place/);assert.deepEqual(s.accounts.db.state,before);});
 test('A manually edited bot squad becomes protected and is kept when the next automatic plan omits it',async t=>{const s=await setup(t);await link(s,s.a,lead);await link(s,s.b,member);const n=plan(s);await s.integration.apply(payload(n));const q=s.accounts.db.state.squads[0];await s.accounts.action({type:'edit',squadId:q.id,name:'STAFF TAKEOVER',kind:q.type,mood:q.mood},s.a);const before=structuredClone(s.accounts.db.state.squads[0]);assert.ok(s.integration.snapshot().protectedSquadIds.includes(q.id));await assert.rejects(s.integration.apply({...payload(n),revision:n.revision+1}),/manuellement/);await s.integration.apply({day,revision:n.revision+2,plan:{squads:[],assignments:[],waiting:[]},eligibleLeaderIds:[]});assert.deepEqual(s.accounts.db.state.squads[0],before);});

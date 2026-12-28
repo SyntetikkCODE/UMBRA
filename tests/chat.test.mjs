@@ -5,6 +5,44 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import {startApi} from '../server/api.mjs';
 import {ChatStore} from '../server/chat.mjs';
+import {ChannelsView} from '../src/channels-view.mjs';
+
+test('Sending a message preserves edits made before the server replies',async()=>{
+ const pending=Promise.withResolvers(),errors=[];
+ const view=new ChannelsView({chat:(_operation,payload)=>{
+  assert.deepEqual(payload,{channelId:'general',text:'Premier message',attachments:['sent'],replyToId:'first'});
+  return pending.promise;
+ }},()=>{},error=>errors.push(error));
+ view.selected='general';
+ view.drafts.set('general','Premier message');
+ view.replyDrafts.set('general',{id:'first'});
+ view.files.set('general',[{id:'sent'}]);
+ const send=view.send();
+ view.drafts.set('general','Deuxième message');
+ view.replyDrafts.set('general',{id:'second'});
+ pending.resolve({message:{id:'posted'}});
+ await send;
+ assert.equal(view.drafts.get('general'),'Deuxième message');
+ assert.equal(view.replyDrafts.get('general').id,'second');
+ assert.equal(view.files.has('general'),false);
+ assert.deepEqual(view.messages.map(message=>message.id),['posted']);
+ assert.deepEqual(errors,[]);
+});
+
+test('A delayed channel list cannot restore access after a more recent refresh',async()=>{
+ const pending=Promise.withResolvers(),channels=[{id:'general'}];
+ let requests=0;
+ const view=new ChannelsView({chat:operation=>{
+  if(operation==='messages')return {messages:[],hasMore:false};
+  return ++requests===1?pending.promise:{channels};
+ }},()=>{},()=>{});
+ const state={currentUserId:'member'};
+ const previous=view.refresh(state);
+ await view.refresh(state);
+ pending.resolve({channels:[...channels,{id:'text:old-squad'}]});
+ await previous;
+ assert.deepEqual(view.channels,channels);
+});
 test('Automatic squad text channels disappear without exposing or erasing their archived messages',async()=>{
  const directory=await fs.mkdtemp(path.resolve(import.meta.dirname,'../artifacts/retired-squad-chat-')),chat=new ChatStore(directory);await chat.open();const state={players:[{id:'a',admin:true},{id:'b',admin:false}],squads:[{id:'one',name:'Fixed',formation:'fixed',slots:[{playerId:'b'}]}]},id='squad:one';
  chat.db.messages[id]=[{id:'old',sequence:1,text:'Private history'}];await chat.commit(chat.db);const saved=await fs.readFile(chat.file);

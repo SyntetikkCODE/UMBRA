@@ -45,6 +45,53 @@ test('Panel failures recover while occupied and the last departure schedules pro
  assert.equal(c.store.db.rooms[id],undefined);
 });
 
+test('Leaving for the generator transfers the occupied vocal and immediately creates a new one',async t=>{
+ const fixture=await communityFixture(t), c=fixture.community;
+ c.settings.voice={enabled:true,hubs:[{id:'hub',enabled:true,channelId:ID.hub,categoryId:ID.category,nameTemplate:'Salon de {user}',limit:0}]};
+ const enter=(user,channel)=>c.event('VOICE_STATE_UPDATE',{guild_id:ID.guild,user_id:user,channel_id:channel,member:fixture.eventMember(user)});
+ await c.event('GUILD_CREATE',{id:ID.guild,voice_states:[]});
+ await enter(ID.member,ID.hub);
+ const [id,room]=Object.entries(c.store.db.rooms)[0];
+ await enter(ID.member,id);
+ await enter(ID.bot,id);
+ await enter(ID.staff,id);
+ await c.manageRoom(fixture.interaction(ID.member,'',id),'private');
+
+ fixture.reject((method,route)=>method==='PATCH'&&route.startsWith('/channels/'+id+'/messages/'));
+ await enter(ID.member,ID.hub);
+ assert.equal(room.ownerId,ID.staff);
+ assert.equal(room.hidden,true);
+ assert.equal(room.ownerPanelPending,true);
+ const permissions=fixture.channels.find(channel=>channel.id===id).permission_overwrites;
+ assert.ok(BigInt(permissions.find(overwrite=>overwrite.id===ID.staff).allow)&1048576n);
+ assert.ok(!permissions.some(overwrite=>overwrite.id===ID.member));
+ const newRoomId=fixture.members.get(ID.member).channel_id;
+ assert.notEqual(newRoomId,id);
+ assert.equal(c.store.db.rooms[newRoomId].ownerId,ID.member);
+ assert.equal(c.voices.get(ID.staff).channel_id,id);
+
+ fixture.reject(null);
+ await c.tick();
+ const panel=fixture.calls.filter(call=>call.method==='PATCH'&&call.route==='/channels/'+id+'/messages/'+room.panelId).at(-1);
+ assert.equal(panel.body.content,'Propriétaire du salon : <@'+ID.staff+'>');
+ assert.deepEqual(panel.body.allowed_mentions,{parse:[],users:[]});
+ assert.equal(room.ownerPanelPending,undefined);
+});
+
+test('An immediate return to the generator reuses the room when no other player stayed',async t=>{
+ const fixture=await communityFixture(t), c=fixture.community;
+ c.settings.voice={enabled:true,hubs:[{id:'hub',enabled:true,channelId:ID.hub,categoryId:ID.category,nameTemplate:'Salon de {user}',limit:0}]};
+ const enter=channel=>c.event('VOICE_STATE_UPDATE',{guild_id:ID.guild,user_id:ID.member,channel_id:channel,member:fixture.eventMember(ID.member)});
+ await c.event('GUILD_CREATE',{id:ID.guild,voice_states:[]});
+ await enter(ID.hub);
+ const id=fixture.members.get(ID.member).channel_id;
+ await enter(id);
+ await enter(ID.hub);
+ const moves=fixture.calls.filter(call=>call.method==='PATCH'&&call.route.endsWith('/members/'+ID.member));
+ assert.deepEqual(moves.map(move=>move.body.channel_id),[id,id]);
+ assert.deepEqual(Object.keys(c.store.db.rooms),[id]);
+});
+
 test('An existing ticket panel updates in place from text to embed and back',async t=>{
  const fixture=await communityFixture(t),c=fixture.community;
  const image='https://example.test/bot/media/recruitment.png';

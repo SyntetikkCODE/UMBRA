@@ -15,7 +15,7 @@ let browser;
 try{
  const c=(await s.accounts.register({name:'OtherDeputy',password:'isolated-password'})).state.currentUserId;
  const act=action=>actions.action({userId:s.a,revision:actions.snapshot(s.a).revision,action});
- const squad=(await act({type:'create',formation:'fixed',name:'FIXED DEPUTIES',role:'Infanterie',roles:['Medic','Builders'],kind:'Infanterie',mood:'Tactique'})).squads[0];
+ const squad=(await act({type:'create',name:'SQUAD DEPUTIES',role:'Infanterie',roles:['Medic','Builders'],kind:'Infanterie',mood:'Tactique'})).squads[0];
  for(const [index,id] of [s.a,s.b,c].entries()){
   await act({type:'move',squadId:squad.id,slotId:squad.slots[index].id,playerId:id});
  }
@@ -30,7 +30,6 @@ try{
  await page.locator('.login-submit').click();
  await page.locator('#view-overview').waitFor();
  async function openSettings(){
-  await page.locator('[data-squad-filter=fixed]').click();
   await page.locator('[data-squad-setup]').click();
  }
  await page.locator('.nav-link[href="#evening"]').click();

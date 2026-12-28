@@ -1,5 +1,6 @@
 import {attendanceLabel} from './attendance.mjs';
 import {roleLabel} from '../src/roles.mjs';
+import {squadTypeLabel} from './roster.mjs';
 const row=component=>({type:1,components:[component]}),clean=s=>String(s||'').replace(/@/g,'＠').replace(/[\\`*_~|>\[\]]/g,'\\$&');
 export function recruitment(night,snapshot,actor,draft={}){
  if(!actor.canLead)throw new Error('Le rôle Discord Squad Lead est requis.');
@@ -21,7 +22,7 @@ export function recruitment(night,snapshot,actor,draft={}){
  const slots=(direct?squad.slots:squad.slots.slice(1)).filter(t=>!assignments.some(a=>a.slotId===t.id)),members=assignments.filter(a=>!a.leader),pages=Math.max(1,Math.ceil(candidates.length/25)),page=Math.max(0,Math.min(pages-1,draft.page||0));
  const prefix='hex:'+night.day+':players-',select=(id,placeholder,values)=>row({type:3,custom_id:prefix+id,placeholder,options:values,min_values:1,max_values:1}),button=(id,label,style=2,disabled=false)=>({type:2,custom_id:prefix+id,label,style,disabled}),components=[];
  if(slots.length)components.push(select('slot','Poste à attribuer',slots.map((t,i)=>({label:roleLabel(t.role)+' · place '+(squad.slots.indexOf(t)+1),value:t.id,default:t.id===draft.slotId}))));
- if(candidates.length)components.push(select('candidate','Joueur en attente',candidates.slice(page*25,page*25+25).map(p=>({label:((p.delayed?'[RETARD] ':'')+p.name).slice(0,100),description:(p.type+' · '+roleLabel(p.role)+(p.delayed?' · '+attendanceLabel(p):'')).slice(0,100),value:p.discordId,default:p.discordId===draft.discordId}))));
+ if(candidates.length)components.push(select('candidate','Joueur en attente',candidates.slice(page*25,page*25+25).map(p=>({label:((p.delayed?'[RETARD] ':'')+p.name).slice(0,100),description:(squadTypeLabel(p.type)+' · '+roleLabel(p.role)+(p.delayed?' · '+attendanceLabel(p):'')).slice(0,100),value:p.discordId,default:p.discordId===draft.discordId}))));
  components.push({type:1,components:[button('assign','Ajouter à ma squad',1,!slots.some(t=>t.id===draft.slotId)||!candidates.some(p=>p.discordId===draft.discordId)),button('prev','◀',2,page===0),button('next','▶',2,page===pages-1),button('refresh','Actualiser')]});
  const removals=members.map(member=>({member,value:direct?member.slotId+':'+member.playerId:member.slotId}));
  if(removals.length)components.push(select('remove','Retirer un joueur',removals.map(({member:a,value})=>({label:((night.signups.find(p=>p.discordId===a.discordId)?.delayed?'[RETARD] ':'')+(names.get(a.playerId)||'Joueur')).slice(0,100),description:roleLabel(a.role),value}))));

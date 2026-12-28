@@ -11,6 +11,12 @@ Le bot est actif sur le VPS depuis le 10 décembre 2026. Le tableau de bord 0.6.
 3. Cliquer sur **Participer / Modifier** pour choisir son type et son rôle. Un membre portant le rôle Discord Squad Lead peut ouvrir **Créer / Modifier ma squad**, choisir son poste et saisir les quantités, par exemple `Builders 5` puis `Pilote 3` sur deux lignes. Ces places s'ajoutent à celle du chef ; la limite reste de 16 joueurs avec lui.
 4. Consulter **Mon affectation** pour connaître sa squad ou la raison de son attente. Après 20 h 30, les changements de squads se font dans HEXAGONE.
 
+## Planning Tryhard
+
+Le dimanche à 14 h (Paris), le bot mentionne le rôle Tryhard dans le salon de disponibilités et ouvre le planning de la semaine suivante. Un compte Discord lié portant ce rôle peut répondre. Les admins et le commandement HEXAGONE peuvent consulter les résultats.
+
+La configuration privée du bot accepte `planning.roleId`, `planning.channelId`, `planning.origin` et `planning.enabled`. Par défaut, le bot cherche le rôle Tryhard, utilise le salon quotidien et le domaine HTTPS du tableau de bord. Si le bot écoute sur un port autre que 8791, indique-le dans `discord.planningBotPort` côté serveur HEXAGONE. Les deux services utilisent le secret d’intégration existant.
+
 ## Règles retenues
 
 - Chaque jour, un message de disponibilités est prévu à 10 h, fuseau `Europe/Paris`.
@@ -56,9 +62,9 @@ Les inscrits sans affectation confirmée apparaissent en tête du panneau avec l
 
 Le panneau reflète la composition réelle dans HEXAGONE, y compris les ajouts manuels à une squad préparée par le bot. La protection des modifications du staff empêche leur écrasement automatique ; elle ne masque pas les joueurs déjà placés. Un poste manquant est indiqué dans l'attente, avec son rôle précis : le type de squad seul ne suffit pas à affecter un inscrit à un autre rôle.
 
-À 20 h 30, les inscrits encore sans squad temporaire sont regroupés en infanterie, sans chef. Le staff pourra nommer un chef dans HEXAGONE. Les comptes non liés restent en attente ; les joueurs déjà affectés ne sont pas déplacés. La limite de 16 joueurs impose plusieurs squads de renforts si nécessaire.
+À 20 h 30, les inscrits liés à un compte HEXAGONE et encore sans escouade sont regroupés en infanterie. Le staff peut leur nommer un chef. Le bot crée plusieurs squads de renforts si plus de 16 joueurs sont concernés.
 
-À partir de 20 h 30, le service demande à l'API de créer une opération `OP JJ/MM/AAAA 21:00`, programmée à 21 h, heure de Paris. L'API y inscrit les squads temporaires préparées par le bot qui sont encore présentes et disponibles. Les squads déjà dans une autre opération sont laissées en place ; aucune opération vide n'est créée. La création est enregistrée pour éviter les doublons après redémarrage et n'est pas rejouée si un admin supprime ensuite l'opération. Le briefing n'est pas ouvert automatiquement.
+À partir de 20 h 30, le service demande à l'API de créer une opération `OP JJ/MM/AAAA 21:00`, programmée à 21 h, heure de Paris. L'API y inscrit les squads préparées par le bot qui sont encore présentes et disponibles. Les squads déjà dans une autre opération sont laissées en place ; aucune opération vide n'est créée. La création est enregistrée pour éviter les doublons après redémarrage et n'est pas rejouée si un admin supprime ensuite l'opération. Le briefing n'est pas ouvert automatiquement.
 
 ## Configuration et activation
 
@@ -99,7 +105,7 @@ Références : [composants Discord](https://docs.discord.com/developers/componen
 
 ## Nettoyage quotidien — bot 0.3.1
 
-Juste avant le nouveau message de 10 h (Paris), le bot demande une remise à zéro des anciennes squads temporaires, y compris celles créées ou modifiées dans l’app. Les squads fixes et les squads du bot déjà préparées pour la soirée du jour restent en place. Les opérations perdent les références aux squads supprimées. Les comptes, profils, liaisons Discord et messages sont conservés. Une archive privée des squads retirées est gardée côté serveur.
+Avant le message de 10 h (heure de Paris), le bot archive et retire les anciennes escouades de la catégorie SQUAD. Les squads déjà préparées pour la soirée du jour dans le panneau du bot restent en place. Le bot archive aussi ses anciennes opérations et retire les escouades supprimées des opérations encore présentes.
 
 La transaction est effectuée une seule fois par jour. Une panne ou un redémarrage ne supprime pas les squads créées après ce nettoyage. Une publication déjà confirmée ou retrouvée ne déclenche aucun nettoyage rétroactif. Si l’API refuse le nettoyage, le bot attend avant d’envoyer le message.
 

@@ -5,7 +5,6 @@ import {patchHTML} from './assets/dom-patch.mjs';
 const escape = text => String(text ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const searchText = text => String(text).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr');
 const kinds = [['Infanterie','Infanterie'],['Appui','Tank'],['Logistique','FOB / Logistique'],['Reconnaissance','Recon']];
-const formationOf = squad => squad.formation || 'temporary';
 const deputies = squad => squad.deputyIds || (squad.deputyId?[squad.deputyId]:[]);
 const roleOptions = role => [...new Set([...(role?[role]:[]), ...PREDEFINED_ROLES])].map(value =>
  `<option value="${escape(value)}" ${value===role?'selected':''}>${escape(roleLabel(value))}</option>`).join('');
@@ -13,7 +12,7 @@ const rank = (squad,playerId) => squad.leaderId===playerId?'Chef':deputies(squad
 const places = squad => squad.slots.filter(slot=>!slot.playerId);
 const squadById = id => state.squads.find(squad=>squad.id===id);
 const playerById = id => state.players.find(player=>player.id===id);
-const memberOf = (playerId,formation) => state.squads.find(squad=>formationOf(squad)===formation&&squad.slots.some(slot=>slot.playerId===playerId));
+const memberOf = playerId => state.squads.find(squad=>squad.slots.some(slot=>slot.playerId===playerId));
 const signupOf = id => overview?.signups.find(signup=>signup.playerId===id);
 const botSquad = id => overview?.botSquadIds?.includes(id);
 const alphabetic = (a,b) => a.name.localeCompare(b.name,'fr',{numeric:true});
@@ -23,27 +22,23 @@ const playerMatches = (player,query) => {
 };
 
 let state,overview,api,refresh,toast,render,busy=false,loading=false,error='';
-let formation='temporary',activeId=null,showSetup=false,pool='waiting',poolQuery='',assignmentQuery='';
+let activeId=null,showSetup=false,pool='waiting',poolQuery='',assignmentQuery='';
 
 export function squadsView(options){
  ({api,refresh,toast,render,overview}=options);
  if(!state&&!loading&&!error)refreshSquads();
  if(!state)return `<section class="page-view"><h1>Escouades</h1><p class="muted">${escape(error||'Chargement des escouades…')}</p>${error?'<button class="button secondary" data-squad-refresh>Réessayer</button>':''}</section>`;
- const squads=state.squads.filter(squad=>formationOf(squad)===formation)
+ const squads=[...state.squads]
   .sort((a,b)=>Number(!!botSquad(b.id))-Number(!!botSquad(a.id))||alphabetic(a,b));
  const active=squads.find(squad=>squad.id===activeId)||squads[0];
  activeId=active?.id||null;
- const count=(form)=>state.squads.filter(squad=>formationOf(squad)===form).length;
  return `<section class="page-view squad-workspace">
   <header class="page-heading"><h1>Escouades</h1><button class="button primary" data-squad-create>${icons.plus} Créer une escouade</button></header>
   <div class="squad-board">
    ${playerPool()}
    <div class="squad-board-groups">
-    <div class="squad-filters" aria-label="Type d’escouade">
-     ${[['temporary','Temporaires'],['fixed','Fixes']].map(([id,label])=>`<button type="button" class="button secondary compact" data-squad-filter="${id}" aria-pressed="${formation===id}">${label} <small>${count(id)}</small></button>`).join('')}
-    </div>
     ${squads.length?`<div class="squad-card-grid">${squads.map(squadCard).join('')}</div>
-     ${squadDetail(active)}`:'<p class="empty-squads muted">Aucune escouade dans cette catégorie.</p>'}
+     ${squadDetail(active)}`:'<p class="empty-squads muted">Aucune escouade.</p>'}
    </div>
   </div>
  </section>`;
@@ -51,11 +46,11 @@ export function squadsView(options){
 
 function signupLine(signup){
  if(!signup)return '';
- return `<small>${escape([signup.type,roleLabel(signup.role),signup.attendance].filter(Boolean).join(' · '))}</small>`;
+ return `<small>${escape([signup.typeLabel||signup.type,roleLabel(signup.role),signup.attendance].filter(Boolean).join(' · '))}</small>`;
 }
 
 function playerPool(){
- const available=state.players.filter(player=>!memberOf(player.id,formation)).sort(alphabetic);
+ const available=state.players.filter(player=>!memberOf(player.id)).sort(alphabetic);
  const waiting=available.filter(player=>signupOf(player.id));
  const entries=(pool==='waiting'?waiting:available).filter(player=>playerMatches(player,poolQuery));
  const unlinked=overview?.signups.filter(signup=>!signup.playerId).length||0;
@@ -75,8 +70,10 @@ function playerPool(){
 
 function squadCard(squad){
  const remaining=places(squad).length,active=squad.id===activeId;
+ const bot=overview?.squads?.find(entry=>entry.id===squad.id);
+ const type=bot?.type==='HELICO'?bot.typeLabel:kinds.find(([id])=>id===squad.type)?.[1]||squad.type;
  return `<button type="button" class="squad-select-card" data-dom-key="summary-${escape(squad.id)}" data-squad-open="${escape(squad.id)}" data-drop-team="${escape(squad.id)}" aria-pressed="${active}">
-  <span><strong>${escape(squad.name)}</strong><small>${escape(kinds.find(([id])=>id===squad.type)?.[1]||squad.type)}${botSquad(squad.id)?' · Discord':''}</small></span>
+  <span><strong>${escape(squad.name)}</strong><small>${escape(type)}${botSquad(squad.id)?' · Discord':''}</small></span>
   <span class="badge ${remaining?'blue':''}">${squad.slots.length-remaining}/${squad.slots.length}</span>
  </button>`;
 }
@@ -142,7 +139,6 @@ async function act(action){
  try{
   state=await api('squads',{revision:state.revision,action});
   if(action.type==='create'){
-   formation=action.formation;
    activeId=state.squads.at(-1)?.id;
    showSetup=false;
   }
@@ -180,11 +176,10 @@ function assignment(squad,slot){
   <input type="search" class="assign-search" id="assign-search" aria-label="Rechercher un compte" placeholder="Pseudo ou rôle">
   <p class="form-error" data-squad-dialog-status role="alert"></p><div class="assignment-list"></div>`);
  const renderList=()=>{
-  const squadsFormation=formationOf(squad);
   const items=state.players.filter(player=>playerMatches(player,assignmentQuery)).sort(alphabetic);
   const grouped=[[],[],[]];
   for(const player of items){
-   const current=memberOf(player.id,squadsFormation),signup=signupOf(player.id);
+   const current=memberOf(player.id),signup=signupOf(player.id);
    grouped[current?2:signup?0:1].push({player,current,signup});
   }
   patchHTML(dialog.querySelector('.assignment-list'),grouped.map((entries,index)=>entries.length?`<section><h3>${['Inscrits en attente','Autres joueurs disponibles','Déjà affectés'][index]}</h3>
@@ -213,7 +208,6 @@ function squadForm(squad){
  const dialog=openDialog('squad-dialog',squad?'Modifier l’escouade':'Créer une escouade','',`<form id="squad-editor">
   <label>Nom<input name="name" required maxlength="40" value="${escape(squad?.name||'')}"></label>
   <div class="module-grid-two">
-   <label>Catégorie<select name="formation"><option value="temporary" ${squad?.formation!=='fixed'?'selected':''}>Temporaire</option><option value="fixed" ${squad?.formation==='fixed'?'selected':''}>Fixe</option></select></label>
    <label>Type<select name="kind">${kinds.map(([id,label])=>`<option value="${id}" ${squad?.type===id?'selected':''}>${label}</option>`).join('')}</select></label>
   </div>
   ${squad?'':`<div class="squad-template">${roleRows}</div><button type="button" class="button secondary compact" data-template-add>${icons.plus} Ajouter un rôle</button>`}
@@ -231,12 +225,11 @@ function squadForm(squad){
   event.preventDefault();
   if(busy)return;
   const form=new FormData(event.target);
-  const name=form.get('name').trim(),category=form.get('formation'),kind=form.get('kind');
+  const name=form.get('name').trim(),kind=form.get('kind');
   const error=dialog.querySelector('[data-squad-dialog-status]');
   if(!name){error.textContent='Donne un nom à l’escouade.';return;}
   if(squad){
-   if(await act({type:'edit',squadId:squad.id,name,formation:category,kind,mood:squad.mood})){
-    formation=category;
+   if(await act({type:'edit',squadId:squad.id,name,kind,mood:squad.mood})){
     activeId=squad.id;
     dialog.close();
     render();
@@ -246,17 +239,16 @@ function squadForm(squad){
   const counts=form.getAll('count').map(Number);
   if(counts.reduce((sum,n)=>sum+n,0)>16){error.textContent='La limite est de 16 postes par escouade.';return;}
   const [role,...roles]=form.getAll('role').flatMap((role,index)=>Array.from({length:counts[index]},()=>role));
-  if(await act({type:'create',name,formation:category,kind,mood:'Tactique',role,roles}))dialog.close();
+  if(await act({type:'create',name,kind,mood:'Tactique',role,roles}))dialog.close();
  });
 }
 
 document.addEventListener('click',event=>{
- const button=event.target.closest('[data-squad-refresh],[data-squad-create],[data-squad-open],[data-squad-assign],[data-squad-filter],[data-squad-pool],[data-squad-setup],[data-squad-edit],[data-squad-delete],[data-squad-add-slot],[data-squad-remove],[data-slot-delete]');
+ const button=event.target.closest('[data-squad-refresh],[data-squad-create],[data-squad-open],[data-squad-assign],[data-squad-pool],[data-squad-setup],[data-squad-edit],[data-squad-delete],[data-squad-add-slot],[data-squad-remove],[data-slot-delete]');
  if(!button||busy)return;
  const d=button.dataset;
  if(d.squadRefresh!==undefined)refreshSquads();
  else if(d.squadCreate!==undefined)squadForm();
- else if(d.squadFilter){formation=d.squadFilter;activeId=null;showSetup=false;render();}
  else if(d.squadPool){pool=d.squadPool;render();}
  else if(d.squadOpen){activeId=d.squadOpen;showSetup=false;render();}
  else if(d.squadSetup!==undefined){showSetup=!showSetup;render();}

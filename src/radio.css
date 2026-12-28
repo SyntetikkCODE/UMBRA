@@ -1,15 +1,45 @@
-.settings-layout{grid-template-columns:205px minmax(0,1fr);gap:30px}
-.settings-nav{gap:16px;max-height:calc(100vh - 185px);overflow-y:auto;padding-right:5px;scrollbar-width:thin}
-.settings-nav-group{display:grid;gap:3px}.settings-nav-group>h3{margin:0 12px 5px;color:#777;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-.settings-nav button{padding:9px 12px;font-size:11px;width:100%;border-left:2px solid transparent}.settings-nav button.active{border-left-color:var(--gold)}
-.settings-section-title{font-size:20px;font-weight:550;margin:0 0 22px}.settings-body>.panel{margin-bottom:18px}
-.radio-page{max-width:1100px}.radio-page .panel{margin-bottom:20px}.radio-page .panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.radio-page .settings-note{margin:0 0 15px}
-.radio-network-row,.personal-radio-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1fr) 120px minmax(145px,1fr);gap:14px;align-items:center;padding:17px 20px;border-top:1px solid var(--line)}
-.radio-network-row:first-child,.personal-radio-row:first-child{border-top:0}.radio-network-row{grid-template-columns:minmax(150px,1fr) 120px minmax(180px,1fr)}
-.radio-row-title{min-width:0}.radio-row-title>strong{display:block;font-size:13px;font-weight:550}.radio-row-title>small{display:block;color:var(--muted);font-size:10px;margin-top:5px;line-height:1.6}
-.radio-row-title .icon{width:15px;height:15px;color:var(--gold);margin-right:8px;vertical-align:-3px}.radio-network-row .radio-ptt,.personal-radio-row .radio-ptt{margin:0;min-height:36px;font-size:10px}
-.personal-radio-row .radio-targets{justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.radio-row-actions{display:flex;gap:6px;align-items:center}.radio-row-actions .radio-ptt{flex:1}.radio-row-actions>.ghost{padding:8px;min-width:30px}
-.radio-empty{padding:24px;color:var(--muted);font-size:12px}.radio-offline{color:var(--muted);font-size:11px;margin:12px 0}.radio-target-list{display:grid;gap:5px;max-height:42vh;overflow-y:auto;margin-top:14px}.radio-target-list .check{padding:10px 12px;margin:0;border:1px solid var(--line);border-radius:4px}.radio-target-list .check:has(input:checked){border-color:var(--gold);background:#4367a112}.radio-target-list small{margin-left:auto;color:var(--muted);font-size:10px}.radio-target-list h3{margin:14px 0 5px;font-size:11px;color:var(--muted)}
-.radio-ptt:not(:disabled),.shortcut-key,.radio-targets{transition:background-color .12s,border-color .12s,color .12s}
-@media(max-width:1250px){.personal-radio-row{grid-template-columns:minmax(100px,1fr) minmax(120px,1fr) 110px}.radio-row-actions{grid-column:2/4}.settings-layout{gap:18px;grid-template-columns:185px minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.radio-page *{transition:none!important}}
+.radio-page{max-width:1120px;container-type:inline-size}
+.radio-networks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-bottom:18px}
+.radio-network-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:end;padding:13px;border-radius:7px;min-width:0}
+.radio-network-row header{grid-column:1/-1;min-height:44px}
+.radio-network-row .shortcut-key{min-width:0}
+.radio-page .radio-ptt{margin:0;min-height:34px;font-size:10px;line-height:1.35}
+.radio-page .radio-ptt:disabled{opacity:.55}
+.radio-row-title{min-width:0;display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap}
+.radio-row-title>strong{font-size:13px;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.radio-row-title>small{width:100%;display:block;color:#a1aec2;font-size:10px;line-height:1.5}
+.radio-row-title .icon{width:14px;height:14px;margin-right:6px;vertical-align:-2px;color:#a6c5f8}
+.radio-state{display:inline-flex;align-items:center;gap:4px;line-height:1.25;color:#a9b5c8;font-size:9px;white-space:nowrap}
+.radio-state::before{content:'';width:5px;height:5px;border-radius:50%;background:#697890;flex:none}
+.radio-network-row.is-radio-ready{border-color:#3e5170}
+.is-radio-ready .radio-state::before{background:#9ebcf0}
+.is-transmitting .radio-state{color:#c1dcff}
+.is-transmitting .radio-state::before{background:#88b9ff}
+.radio-personal{border-radius:7px}
+.radio-personal .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.radio-personal .panel-heading h2{margin:0;font:inherit;font-weight:650}
+.personal-radio-row{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1fr) minmax(220px,1.2fr);gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line)}
+.personal-radio-row.is-transmitting{background:#25355350}
+.radio-row-actions{display:flex;align-items:center;gap:5px}
+.radio-row-actions .shortcut-key{min-width:42px}
+.radio-row-actions .radio-ptt{flex:1}
+.radio-row-actions>.ghost{padding:7px;min-width:30px}
+.radio-recipient-summary{display:flex;align-items:center;justify-content:flex-start;gap:3px 6px;flex-wrap:wrap;min-width:0}
+.radio-recipient-tags{display:flex;flex-wrap:wrap;gap:3px;min-width:0}
+.radio-recipient-tags span{padding:3px 5px;background:#232d3c;color:#c1d2ea;border-radius:4px;max-width:100%;overflow-wrap:anywhere;font-size:10px}
+.radio-targets{min-height:29px;font-size:10px;padding:4px 7px}
+.radio-empty{padding:18px 14px;margin:0;color:#a1aec2;font-size:12px}
+.radio-target-list{display:grid;gap:5px;max-height:42vh;overflow-y:auto}
+.radio-target-list .check{padding:8px 10px;margin:0;border:1px solid var(--line);border-radius:5px}
+.radio-target-list .check[hidden]{display:none}
+.radio-target-list .check:has(input:checked){border-color:#5174ad;background:#26344c}
+.radio-target-list small{margin-left:auto;color:#a5b1c5;font-size:10px;text-align:right}
+.radio-target-list .check>span,.radio-target-list small{overflow-wrap:anywhere;min-width:0}
+.radio-page .notice{margin-top:12px}
+@container (max-width:655px){
+ .personal-radio-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .radio-row-actions{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:no-preference){
+ .radio-ptt,.radio-page .shortcut-key,.radio-targets{transition:background-color .12s,border-color .12s,color .12s}
+}

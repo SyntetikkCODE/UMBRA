@@ -4,6 +4,25 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 1.0.0 — HEXAGONE 1.0 (2026-12-28)
+
+- Toutes les escouades sont regroupées dans SQUAD. Les admins déplacent un joueur en le glissant sur une autre squad.
+- Indique tes disponibilités Tryhard à partir de 21 h dans Planning. Le bot envoie le lien le dimanche à 14 h.
+- Les opérations se replient, les squads se trouvent par leur nom et les invités apparaissent dans le vocal où ils sont connectés.
+- Le panneau vocal prend moins de place et permet de retrouver son salon en un clic.
+- La radio indique quand une liaison est prête. Les réglages et la liste des membres ont une recherche.
+- Le chat garde ta position et tes brouillons. Un bouton te ramène aux derniers messages.
+- Sur Discord, les chefs peuvent créer une squad Hélico. Si le propriétaire quitte un vocal temporaire occupé, un autre joueur prend le relais.
+
+## 0.32.3 — Nettoyage des opérations (2026-12-21)
+
+- À 10 h, le bot supprime aussi l’opération qu’il a créée la veille.
+
+## 0.32.2 — Vocal et briefings (2026-12-20)
+
+- Les déplacements vers le briefing et le retour en escouade se font plus rapidement.
+- Les arrivées et les départs en vocal chargent moins la connexion.
+
 ## 0.32.0 — Plusieurs adjoints (2026-12-16)
 
 - Une escouade peut avoir plusieurs adjoints, dans l’app comme sur le tableau de bord. Chacun peut utiliser les communications leaders et rassembler sa squad au briefing.

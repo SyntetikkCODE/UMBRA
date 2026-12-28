@@ -21,3 +21,26 @@
 .chat-unread-dot{flex:none;width:6px;height:6px;border-radius:50%;background:#eee;margin-left:auto}.chat-mention-count{flex:none;min-width:18px;border-radius:10px;padding:2px 5px;background:var(--gold);color:#151515;text-align:center;font-size:10px;font-weight:700}.rail-person[draggable="true"]{cursor:grab}.rail-squad.voice-drop-target{background:#1d263b;outline:1px solid var(--gold);outline-offset:-1px}
 
 .role-icon-image{object-fit:contain}
+.chat-header{gap:9px;padding:0 0 11px}
+.chat-header>div{min-width:0}
+.chat-header .chat-hash{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:6px;background:#232c3a;color:#a8bdd9;font-size:21px}
+.chat-header h1{font-weight:650;overflow-wrap:anywhere}
+.chat-header p{margin:3px 0 0;color:#a6b0c1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-history{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
+.chat-history .chat-log{min-height:0;padding:12px 0 13px}
+.chat-history .chat-log:focus{outline:none}
+.chat-day{display:flex;align-items:center;gap:12px;padding:10px 0 5px;color:#a3afbf;font-size:10px;text-align:center}
+.chat-day::before,.chat-day::after{content:'';flex:1;height:1px;background:#2c3340}
+.chat-page .chat-message{padding:9px 5px;border-radius:5px}
+.chat-page .chat-message-meta time{color:#8e9bb0;font-variant-numeric:tabular-nums}
+.chat-older{min-height:29px;padding:4px 8px}
+.chat-latest{position:absolute;right:13px;bottom:7px;z-index:2;min-height:31px;border:1px solid #526b96;border-radius:6px;background:#26344c;color:#e0ecff;box-shadow:0 4px 15px #10131880}
+.chat-latest[hidden]{display:none}
+.chat-latest .icon{width:12px;height:12px;transform:rotate(90deg)}
+.chat-latest:hover{background:#374c70}
+.chat-page .chat-welcome{min-height:0;padding:0 5px 12px}
+.chat-page .chat-welcome h2{color:#a6b4c6;font-size:15px;margin:0}
+.chat-page .chat-composer{border-color:#3a424e;background:#1a1e25}
+.chat-page .chat-composer:focus-within{border-color:#5472a7}
+.chat-composer.read-only .chat-tools,.chat-composer.read-only>.chat-tool,.chat-composer.read-only>.btn{display:none}
+.chat-composer.read-only textarea{min-height:26px;height:26px;font-size:11px}

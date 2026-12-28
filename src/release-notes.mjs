@@ -3,6 +3,37 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "1.0.0",
+  "title": "HEXAGONE 1.0",
+  "date": "2026-12-28",
+  "changes": [
+    "Toutes les escouades sont regroupées dans SQUAD. Les admins déplacent un joueur en le glissant sur une autre squad.",
+    "Indique tes disponibilités Tryhard à partir de 21 h dans Planning. Le bot envoie le lien le dimanche à 14 h.",
+    "Les opérations se replient, les squads se trouvent par leur nom et les invités apparaissent dans le vocal où ils sont connectés.",
+    "Le panneau vocal prend moins de place et permet de retrouver son salon en un clic.",
+    "La radio indique quand une liaison est prête. Les réglages et la liste des membres ont une recherche.",
+    "Le chat garde ta position et tes brouillons. Un bouton te ramène aux derniers messages.",
+    "Sur Discord, les chefs peuvent créer une squad Hélico. Si le propriétaire quitte un vocal temporaire occupé, un autre joueur prend le relais."
+  ]
+},
+{
+  "version": "0.32.3",
+  "title": "Nettoyage des opérations",
+  "date": "2026-12-21",
+  "changes": [
+    "À 10 h, le bot supprime aussi l’opération qu’il a créée la veille."
+  ]
+},
+{
+  "version": "0.32.2",
+  "title": "Vocal et briefings",
+  "date": "2026-12-20",
+  "changes": [
+    "Les déplacements vers le briefing et le retour en escouade se font plus rapidement.",
+    "Les arrivées et les départs en vocal chargent moins la connexion."
+  ]
+},
+{
   "version": "0.32.0",
   "title": "Plusieurs adjoints",
   "date": "2026-12-16",

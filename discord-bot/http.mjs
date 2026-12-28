@@ -1,7 +1,9 @@
 import http from 'node:http';import {verifyInteraction} from './signatures.mjs';
-export async function serveInteractions({applicationId,publicKey,controller,dashboard=null,bind='127.0.0.1',port=8791}){
+import {planningHttp} from './planning-http.mjs';
+export async function serveInteractions({applicationId,publicKey,controller,dashboard=null,planning=null,integrationSecret,bind='127.0.0.1',port=8791}){
  const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
+  if((req.url?.startsWith('/bot/planning/')||req.url?.startsWith('/internal/planning-role'))&&await planningHttp(req,res,planning,integrationSecret))return;
   if(dashboard&&req.url?.startsWith('/bot/')){try{await dashboard.handle(req,res);}catch{if(!res.headersSent)reply(503,{error:'Tableau de bord indisponible.'});}return;}
   if(req.method==='GET'&&req.url==='/health')return reply(200,{name:'HEXAGONE Discord',ready:!!controller,...controller?.health?.()});
   if(req.method!=='POST'||req.url!=='/interactions')return reply(404,{error:'Introuvable.'});

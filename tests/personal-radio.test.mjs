@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';
-import {fixture} from './fixture.mjs';import {reduce} from '../src/model.mjs';import {voiceChannels} from '../server/routing.mjs';import {RoomAccess} from '../server/room-access.mjs';import {VoiceVisits} from '../server/voice-visits.mjs';import {validateRadioBindings,nativeBindings} from '../src/custom-shortcuts.mjs';import {SHORTCUT_KEYS} from '../src/shortcut-keys.mjs';import {settingsTabs} from '../src/settings-navigation.mjs';import {startApi} from '../server/api.mjs';
+import {fixture} from './fixture.mjs';import {reduce} from '../src/model.mjs';import {voiceChannels} from '../server/routing.mjs';import {RoomAccess} from '../server/room-access.mjs';import {VoiceVisits} from '../server/voice-visits.mjs';import {validateRadioBindings,nativeBindings} from '../src/custom-shortcuts.mjs';import {SHORTCUT_KEYS} from '../src/shortcut-keys.mjs';import {searchSettings,settingsTabs} from '../src/settings-navigation.mjs';import {startApi} from '../server/api.mjs';
 import {voiceOverlayState} from '../src/overlay-state.mjs';
 const require=createRequire(import.meta.url),{createPtt}=require('../src/ptt.cjs'),{UiohookKey}=require('uiohook-napi'),base={primary:'F8',leaders:'F9',broadcast:'F10'},radio=(key='F7',squadIds=['clodo'])=>({id:'radio_personal',name:'FOB',key,label:key,squadIds});
 test('Personal bindings retain keys without targets, support more than 20 slots and reject all cross-category conflicts',()=>{
@@ -26,6 +26,13 @@ test('Removing membership rotates the private receive room while additions keep 
 });
 test('Settings have separate overlay, audio, video, sounds and diagnostics pages; member administration stays admin-only',()=>{
  const ids=settingsTabs(false).map(([id])=>id);for(const id of ['voice','transmission','video','sounds','diagnostics','overlay','shortcuts','account','application','network','updates','backups','patchnotes'])assert.ok(ids.includes(id));assert.ok(!ids.includes('members'));assert.ok(settingsTabs(true).some(([id])=>id==='members'));assert.equal(ids.length,new Set(ids).size);
+});
+test('Settings search uses French keywords without exposing admin pages to members',()=>{
+ const ids=(admin,query)=>searchSettings(admin,query).flatMap(([, ,tabs])=>tabs.map(([id])=>id));
+ assert.deepEqual(ids(false,'sensibilite gate'),['transmission']);
+ assert.deepEqual(ids(false,'écran qualité'),['video']);
+ assert.deepEqual(ids(true,'mot de passe'),['members']);
+ assert.deepEqual(ids(false,'mot de passe'),[]);
 });
 test('Overlay selects the audible destination of a multi-squad call and hides publish-only radio rooms',()=>{
  const state=fixture();state.currentUserId='miko';const source={state:'connected',remoteParticipants:new Map([['bast',{}]])},primary={channel:{label:'HOTZONE'},room:{state:'connected',remoteParticipants:new Map()}},incoming={channel:{canSubscribe:true},room:source},outgoing={channel:{canSubscribe:false},room:source},voice={enabled:true,rooms:new Map([['primary',primary],['direct:fob',outgoing],['direct:hotzone',incoming]])},events=new Map([['bast',{speaking:true,channel:'direct:fob',channels:['direct:fob','direct:hotzone']}]]);

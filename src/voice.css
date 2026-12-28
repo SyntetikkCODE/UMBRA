@@ -19,3 +19,27 @@
 .btn.gold[data-squad-connect].vocal-joined{background:#234932!important;border-color:#366947!important;color:#c8eed0!important}
 
 .voice-dock-info .voice-ping{display:inline-block;font-size:10px;font-weight:500;color:#a6c5e0;font-variant-numeric:tabular-nums;margin:3px 0 0}.voice-dock-info .voice-ping[hidden]{display:none}.voice-dock-info .voice-ping.ping-high{color:#eda989}
+
+.voice-sidebar .voice-dock-heading{gap:7px;min-height:34px}
+.voice-dock-heading .voice-connection-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:6px;background:#23262b;color:#a3aab6}
+.voice-dock-heading .voice-connection-icon svg{width:15px;height:15px}
+.voice-sidebar.is-connected .voice-connection-icon{background:#263854;color:#a9cbff}
+.voice-sidebar.voice-reconnecting .voice-connection-icon{background:#302c25;color:#e4c08a}
+.voice-dock-room{display:flex;align-items:center;gap:4px;max-width:100%;padding:0 2px 0 0;color:#e0e7f2;text-align:left;font-size:12px;font-weight:650;line-height:1.35}
+.voice-dock-room [data-voice-label]{min-width:0;margin:0;color:inherit;font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voice-dock-room svg{flex:none;width:11px;height:11px;color:#90afd7}
+.voice-dock-room:disabled{opacity:1;cursor:default}
+.voice-dock-room:disabled svg{display:none}
+.voice-dock-room:not(:disabled):hover,.voice-dock-room:focus-visible{color:#b9d4ff}
+.voice-dock-meta{display:flex;align-items:center;gap:6px;min-height:16px;position:relative;font-size:10px;color:#adbacb}
+.voice-dock-meta [data-voice-status],.voice-dock-meta [data-voice-target]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.voice-dock-meta .voice-status-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.voice-dock-meta .voice-dock-transmission{display:block;min-height:0;margin:0;font:inherit;color:#b9c9de}
+.voice-dock-meta .voice-dock-transmission[hidden]{display:none}
+.voice-dock-meta .voice-ping{flex:none;margin:0;color:#a6bbd8}
+.voice-dock-meta .voice-ping:not([hidden])::before{content:'·';margin-right:5px;color:#8796ac}
+.voice-dock-heading .voice-dock-connect{flex:none;width:30px;height:30px;border:1px solid #3b4658;border-radius:5px;color:#b9d1f6;background:#232b38}
+.voice-sidebar.is-connected .voice-dock-connect:hover{background:#40252b;border-color:#76434d;color:#ffd9df}
+.voice-sidebar .voice-controls{margin-top:5px}
+.voice-sidebar .voice-controls .btn{min-height:28px;border-radius:4px}
+.voice-sidebar .own-share-strip{margin:5px 0 0;padding:5px 2px 1px;border-bottom:0}

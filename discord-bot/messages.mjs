@@ -1,10 +1,10 @@
 import {attendanceLabel} from './attendance.mjs';
 import {PREDEFINED_ROLES,roleLabel} from '../src/roles.mjs';
 import {formatComposition} from './composition.mjs';
-import {SQUAD_TYPES} from './roster.mjs';import {nightPhase} from './schedule.mjs';
+import {SQUAD_TYPES,squadTypeLabel} from './roster.mjs';import {nightPhase} from './schedule.mjs';
 const row=component=>({type:1,components:[component]});
 const button=(id,label,style=2,disabled=false)=>({type:2,custom_id:id,label,style,disabled});
-const options=values=>values.map(value=>({label:roleLabel(value),value}));
+const options=values=>values.map(value=>({label:squadTypeLabel(roleLabel(value)),value}));
 const clean=value=>String(value??'').replace(/[\\`*_~|>\[\]]/g,'\\$&').replace(/@/g,'＠');
 const marker=day=>'HEXAGONE · soirée '+day+' · verrouillage 20 h 30 (Paris)';
 const roleSymbol=(role,emojis)=>/^<:[a-zA-Z0-9_]{2,32}:\d{16,22}>$/.test(emojis[role]||'')?emojis[role]:'['+roleLabel(role)+']';
@@ -14,8 +14,8 @@ function waitingFields(night,plan,names,emojis){
  const title='EN ATTENTE · '+waiting.length,fields=[];let value='';
  for(const p of waiting){
   const name=names.has(p.discordId)?clean(names.get(p.discordId)).slice(0,100):/^\d{16,22}$/.test(p.discordId)?'<@'+p.discordId+'>':'Inscrit';
-  const reason=p.late?' · après 20 h 30':reasons.get(p.discordId)==='already-temporary'?' · déjà en squad temporaire':reasons.get(p.discordId)==='unlinked'?' · compte à lier':reasons.get(p.discordId)==='no-compatible-slot'?' · aucun poste '+clean(roleLabel(p.role))+' libre':'';
-  const line='• '+roleSymbol(p.role,emojis)+' '+name+' · '+p.type+reason+(p.delayed?' · **['+attendanceLabel(p)+']**':'');
+  const reason=p.late?' · après 20 h 30':reasons.get(p.discordId)==='already-temporary'?' · déjà dans une escouade':reasons.get(p.discordId)==='unlinked'?' · compte à lier':reasons.get(p.discordId)==='no-compatible-slot'?' · aucun poste '+clean(roleLabel(p.role))+' libre':'';
+  const line='• '+roleSymbol(p.role,emojis)+' '+name+' · '+squadTypeLabel(p.type)+reason+(p.delayed?' · **['+attendanceLabel(p)+']**':'');
   if(value.length+line.length+1>1024){fields.push({name:fields.length?title+' · suite':title,value,inline:false});value='';}
   value+=(value?'\n':'')+line;
  }
@@ -30,7 +30,7 @@ function squadFields(squad,plan,names,emojis,signups=[]){
 }
 export function dailyMessage(night,now=new Date(),{names=new Map(),emojis={},notify=false}={}){
  const phase=nightPhase(night.day,now),expired=phase==='past',locked=!!night.frozenAt||phase==='locked'||expired,plan=night.visiblePlan||night.appliedPlan||{squads:[],assignments:[]};
- const summary=SQUAD_TYPES.map(type=>type+' **'+night.signups.filter(p=>p.type===type&&!p.late).length+'**').join(' · ');
+ const summary=SQUAD_TYPES.map(type=>squadTypeLabel(type)+' **'+night.signups.filter(p=>p.type===type&&!p.late).length+'**').join(' · ');
  const description=(locked?'Squads figées · les changements se font dans HEXAGONE.':'Inscris-toi pour ce soir. Les Squad Leads choisissent leurs joueurs jusqu’à **20 h 30**.')+(night.operation?'\n**'+clean(night.operation.name)+'** · départ à **21 h**.':'')+'\n'+summary;
  const pages=[[]];let size=0;for(const field of [...waitingFields(night,plan,names,emojis),...plan.squads.flatMap(q=>squadFields(q,plan,names,emojis,night.signups))]){const length=field.name.length+field.value.length;if(size+length>5400||pages.at(-1).length>=25){pages.push([]);size=0;}pages.at(-1).push(field);size+=length;}
  const index=Math.max(0,Math.min(pages.length-1,Number.isSafeInteger(night.displayPage)?night.displayPage:0));
@@ -57,5 +57,5 @@ export function squadDraftMessage(day,draft){
 }
 export function squadMessage(squad,plan,names=new Map()){
  const assigned=new Map(plan.assignments.filter(a=>a.squadId===squad.id).map(a=>[a.slotId,a]));
- return {allowed_mentions:{parse:[]},embeds:[{title:clean(squad.name),description:squad.type+' · Chef : '+clean(names.get(squad.leaderDiscordId)||'Squad Lead'),color:0x6486ae,fields:squad.slots.map((slot,i)=>({name:(i===0?'Chef · ':'')+roleLabel(slot.role),value:assigned.has(slot.id)?clean(names.get(assigned.get(slot.id).discordId)||'Inscrit'):'Place disponible',inline:true}))}]};
+ return {allowed_mentions:{parse:[]},embeds:[{title:clean(squad.name),description:squadTypeLabel(squad.type)+' · Chef : '+clean(names.get(squad.leaderDiscordId)||'Squad Lead'),color:0x6486ae,fields:squad.slots.map((slot,i)=>({name:(i===0?'Chef · ':'')+roleLabel(slot.role),value:assigned.has(slot.id)?clean(names.get(assigned.get(slot.id).discordId)||'Inscrit'):'Place disponible',inline:true}))}]};
 }

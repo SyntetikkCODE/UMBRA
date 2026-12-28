@@ -3,8 +3,15 @@ import {randomUUID} from 'node:crypto';
 import {PREDEFINED_ROLES} from '../src/roles.mjs';
 import {nightPhase,parisClock,validateDay} from './schedule.mjs';
 
-export const SQUAD_TYPES=Object.freeze(['INFANTERIE','TANK','FOB','RECON']);
-export const APP_SQUAD_TYPES=Object.freeze({INFANTERIE:{kind:'Infanterie',icon:'users'},TANK:{kind:'Appui',icon:'squad'},FOB:{kind:'Logistique',icon:'shield'},RECON:{kind:'Reconnaissance',icon:'target'}});
+export const APP_SQUAD_TYPES=Object.freeze({
+ INFANTERIE:{kind:'Infanterie',icon:'users'},
+ TANK:{kind:'Appui',icon:'squad'},
+ FOB:{kind:'Logistique',icon:'shield'},
+ RECON:{kind:'Reconnaissance',icon:'target'},
+ HELICO:{kind:'Appui',icon:'box'}
+});
+export const SQUAD_TYPES=Object.freeze(Object.keys(APP_SQUAD_TYPES));
+export const squadTypeLabel=type=>type==='HELICO'?'Hélico':type;
 const text=(value,max=80)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!/[\x00-\x1f]/.test(value);
 const role=value=>PREDEFINED_ROLES.includes(value);
 const fail=message=>{throw new Error(message);};

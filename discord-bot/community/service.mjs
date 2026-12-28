@@ -35,7 +35,20 @@ export class Community{
  async roleChange(userId,roleId,add,tracked=false){const cat=await this.catalog(true),r=cat.roles.find(r=>r.id===roleId);if(!r&&!add&&tracked)return;if(!r||!(r.grantable||!add&&tracked&&r.manageable))fail('Ce rôle ne peut pas être attribué par le bot.');await this.discord.request(add?'PUT':'DELETE','/guilds/'+this.config.guildId+'/members/'+userId+'/roles/'+roleId);}
  async event(type,d){if(d.guild_id&&d.guild_id!==this.config.guildId||type==='GUILD_CREATE'&&d.id!==this.config.guildId)return;return this.enqueue(async()=>{if(type==='RESUMED'){this.voiceReady=true;return;}if(type==='GUILD_CREATE'){this.voices=new Map((d.voice_states||[]).filter(v=>v.channel_id).map(v=>[v.user_id,v]));this.voiceReady=true;this.cacheAt=0;return;}if(type==='GUILD_DELETE'){if(d.id===this.config.guildId)this.voiceReady=false;return;}
   if(type==='GUILD_MEMBER_ADD')await this.arrival(d);if(type==='GUILD_MEMBER_REMOVE'){await this.greeting('goodbye',d.user);this.store.db.timers=this.store.db.timers.filter(t=>t.userId!==d.user.id);this.store.db.voiceGrants=this.store.db.voiceGrants.filter(t=>t.userId!==d.user.id);await this.store.save();this.cacheAt=0;}
-  if(type==='GUILD_MEMBER_UPDATE'&&this.voices.has(d.user.id))await this.voiceRole(d.user.id,d);if(type==='VOICE_STATE_UPDATE'){const previous=this.voices.get(d.user_id);if(d.channel_id)this.voices.set(d.user_id,d);else this.voices.delete(d.user_id);if(previous?.channel_id!==d.channel_id){this.scheduleRoomCleanup(previous?.channel_id);if(d.channel_id&&this.store.db.rooms[d.channel_id])await this.voiceControls.admit(d);try{await this.maybeCreateRoom(d);}catch{await this.store.event('voice.error','Création ou déplacement de vocal impossible.');}await this.voiceRole(d.user_id,d.member);}}
+  if(type==='GUILD_MEMBER_UPDATE'&&this.voices.has(d.user.id))await this.voiceRole(d.user.id,d);
+  if(type==='VOICE_STATE_UPDATE'){
+   const previousId=this.voices.get(d.user_id)?.channel_id;
+   if(d.channel_id)this.voices.set(d.user_id,d);
+   else this.voices.delete(d.user_id);
+   if(previousId!==d.channel_id){
+    this.scheduleRoomCleanup(previousId);
+    if(this.store.db.rooms[previousId]?.ownerId===d.user_id)await this.reassignRoomOwner(previousId);
+    if(d.channel_id&&this.store.db.rooms[d.channel_id])await this.voiceControls.admit(d);
+    try{await this.maybeCreateRoom(d);}
+    catch{await this.store.event('voice.error','Création ou déplacement de vocal impossible.');}
+    await this.voiceRole(d.user_id,d.member);
+   }
+  }
   if(type==='CHANNEL_DELETE'){delete this.store.db.rooms[d.id];await this.store.save();this.cacheAt=0;}
  });}
  async greeting(kind,user){const s=this.settings[kind];if(!s.enabled||!user||user.bot)return;const cat=await this.catalog(),context={user,server:cat.guild,count:cat.guild.members||0},avatar=user.avatar?'https://cdn.discordapp.com/avatars/'+user.id+'/'+user.avatar+'.png?size=128':null;await this.discord.post('/channels/'+s.channelId+'/messages',{content:kind==='welcome'&&s.mention?'<@'+user.id+'>':'',embeds:[{title:substitute(s.title,context),description:substitute(s.message,context),color:parseInt(s.color.slice(1),16),...(avatar?{thumbnail:{url:avatar}}:{}),...(s.imageUrl?{image:{url:s.imageUrl}}:{})}],allowed_mentions:{parse:[],users:kind==='welcome'&&s.mention?[user.id]:[]}});}
@@ -44,17 +57,51 @@ export class Community{
  async removeVoiceGrant(grant){try{await this.roleChange(grant.userId,grant.roleId,false,true);}catch(error){if(error.status!==404)throw error;}this.store.db.voiceGrants=this.store.db.voiceGrants.filter(g=>g!==grant);await this.store.save();}
  roomOverwrites(room){return this.voiceControls.overwrites(room);}
  async recoverRooms(){const pending=this.store.db.pendingRooms||={};if(!Object.keys(pending).length)return;const channels=await this.discord.get('/guilds/'+this.config.guildId+'/channels');for(const [userId,r]of Object.entries(pending)){const found=channels.filter(c=>c.type===2&&c.name===r.name&&c.parent_id===r.categoryId&&c.permission_overwrites?.some(o=>o.type===1&&o.id===userId));if(found.length===1){this.store.db.rooms[found[0].id]=r;delete pending[userId];await this.store.save();}else if(found.length===0&&this.now()-r.createdAt>60000){delete pending[userId];await this.store.save();}}}
- async maybeCreateRoom(d){if(!this.voiceReady||!this.settings.voice.enabled||!d.channel_id||d.member?.user?.bot)return;const original=this.settings.voice.hubs.find(h=>h.enabled&&h.channelId===d.channel_id),hub=original?voiceOptions(original):null;if(!hub)return;if(this.now()-(this.lastHub.get(d.user_id)||0)<15000)return;this.lastHub.set(d.user_id,this.now());await this.recoverRooms();const existing=Object.entries(this.store.db.rooms).find(([,r])=>r.ownerId===d.user_id);if(existing){await this.discord.patch('/guilds/'+this.config.guildId+'/members/'+d.user_id,{channel_id:existing[0]});return;}if(this.store.db.pendingRooms?.[d.user_id])fail('La création de ton précédent vocal est en cours de vérification.');const categoryId=await this.voiceControls.category(hub);await this.catalog(true);const user=d.member?.user||{id:d.user_id,username:'Membre'},name=cleanName(substitute(hub.nameTemplate,{user})),room={ownerId:d.user_id,name,hubId:hub.id,categoryId,createdAt:this.now(),limit:hub.limit,locked:false,hidden:false,options:structuredClone(hub),baseOverwrites:structuredClone(this.rawChannels.find(c=>c.id===(hub.permissionSource==='hub'?hub.channelId:hub.categoryId))?.permission_overwrites||[]),...(hub.saveConfig?structuredClone(this.store.db.voiceSaved?.[hub.id+'|'+d.user_id]||{}):{})};this.store.db.pendingRooms||={};this.store.db.pendingRooms[d.user_id]=room;await this.store.save();let channel;try{channel=await this.discord.post('/guilds/'+this.config.guildId+'/channels',{name:room.name,type:2,parent_id:categoryId,user_limit:room.limit??hub.limit,permission_overwrites:this.roomOverwrites(room)});}catch(error){if(error.status){delete this.store.db.pendingRooms[d.user_id];await this.store.save();}throw error;}this.store.db.rooms[channel.id]=room;delete this.store.db.pendingRooms[d.user_id];await this.store.save();await this.discord.patch('/guilds/'+this.config.guildId+'/members/'+d.user_id,{channel_id:channel.id});await this.ensureVoicePanel(channel.id);await this.store.event('voice.created',name);}
+ async maybeCreateRoom(d){if(!this.voiceReady||!this.settings.voice.enabled||!d.channel_id||d.member?.user?.bot)return;const original=this.settings.voice.hubs.find(h=>h.enabled&&h.channelId===d.channel_id),hub=original?voiceOptions(original):null;if(!hub)return;
+  await this.recoverRooms();
+  const existing=Object.entries(this.store.db.rooms).find(([,r])=>r.ownerId===d.user_id);
+  if(existing){
+   await this.discord.patch('/guilds/'+this.config.guildId+'/members/'+d.user_id,{channel_id:existing[0]});
+   return;
+  }
+  if(this.lastHub.has(d.user_id)&&this.now()-this.lastHub.get(d.user_id)<15000)return;
+  this.lastHub.set(d.user_id,this.now());
+  if(this.store.db.pendingRooms?.[d.user_id])fail('La création de ton précédent vocal est en cours de vérification.');const categoryId=await this.voiceControls.category(hub);await this.catalog(true);const user=d.member?.user||{id:d.user_id,username:'Membre'},name=cleanName(substitute(hub.nameTemplate,{user})),room={ownerId:d.user_id,name,hubId:hub.id,categoryId,createdAt:this.now(),limit:hub.limit,locked:false,hidden:false,options:structuredClone(hub),baseOverwrites:structuredClone(this.rawChannels.find(c=>c.id===(hub.permissionSource==='hub'?hub.channelId:hub.categoryId))?.permission_overwrites||[]),...(hub.saveConfig?structuredClone(this.store.db.voiceSaved?.[hub.id+'|'+d.user_id]||{}):{})};this.store.db.pendingRooms||={};this.store.db.pendingRooms[d.user_id]=room;await this.store.save();let channel;try{channel=await this.discord.post('/guilds/'+this.config.guildId+'/channels',{name:room.name,type:2,parent_id:categoryId,user_limit:room.limit??hub.limit,permission_overwrites:this.roomOverwrites(room)});}catch(error){if(error.status){delete this.store.db.pendingRooms[d.user_id];await this.store.save();}throw error;}this.store.db.rooms[channel.id]=room;delete this.store.db.pendingRooms[d.user_id];await this.store.save();await this.discord.patch('/guilds/'+this.config.guildId+'/members/'+d.user_id,{channel_id:channel.id});await this.ensureVoicePanel(channel.id);await this.store.event('voice.created',name);}
  async voicePanel(channelId,ping=false){return this.voiceControls.panel(channelId,ping);}
  async ensureVoicePanel(id){
   const room=this.store.db.rooms[id];
-  if(!room||room.panelId||!this.voiceControls.options(room).panel)return;
-  try{await this.voicePanel(id,true);}
+  if(!room||!this.voiceControls.options(room).panel||room.panelId&&!room.ownerPanelPending)return;
+  try{
+   await this.voicePanel(id,!room.ownerPanelPending);
+   if(room.ownerPanelPending||room.panelFailure){
+    delete room.ownerPanelPending;
+    delete room.panelFailure;
+    await this.store.save();
+   }
+  }
   catch(error){
    if(!room.panelFailure){
     room.panelFailure=true;
     await this.store.event('voice.panel.error','Impossible d’envoyer le panneau du vocal'+(error.status?' (Discord '+error.status+')':'')+'.');
    }
+  }
+ }
+ async reassignRoomOwner(id){
+  const room=this.store.db.rooms[id];
+  if(!this.voiceReady||!room||this.voices.get(room.ownerId)?.channel_id===id)return;
+  const owners=new Set(Object.values(this.store.db.rooms).map(room=>room.ownerId));
+  try{
+   let successor;
+   for(const [userId,voice] of this.voices){
+    if(voice.channel_id!==id||userId===this.config.applicationId)continue;
+    const user=voice.member?.user||(await this.currentMember(userId)).user;
+    if(!user||user.bot)continue;
+    successor??=userId;
+    if(!owners.has(userId)){successor=userId;break;}
+   }
+   if(successor)await this.voiceControls.changeOwner(id,successor);
+  }catch{
+   this.onError('Impossible de transférer le salon vocal '+id+'.');
   }
  }
  roomOccupied(id){return [...this.voices.values()].some(voice=>voice.channel_id===id);}
@@ -79,8 +126,10 @@ export class Community{
  counterOverwrites(parent){const rows=structuredClone(this.rawChannels.find(c=>c.id===parent)?.permission_overwrites||[]);if(!rows.some(o=>o.id===this.config.guildId))rows.unshift({id:this.config.guildId,type:0,allow:'0',deny:'0'});for(const row of rows){row.allow=(BigInt(row.allow||0)&~P.connect).toString();row.deny=(BigInt(row.deny||0)|P.connect).toString();}return rows;}
  async statistics(){if(!this.settings.statistics.enabled||this.now()-this.lastStats<300000)return;const cat=await this.catalog(true),counters=this.settings.statistics.counters,needsMembers=counters.some(c=>['humans','bots','role'].includes(c.type)),members=needsMembers?await this.members():[],handles=this.store.db.counterChannels||={};for(const c of counters){let count;if(c.type==='voice'){if(!this.voiceReady)continue;count=this.voices.size;}else if(c.type==='members')count=cat.guild.members;else count=members.filter(m=>c.type==='bots'?m.user.bot:c.type==='humans'?!m.user.bot:m.roles.includes(c.roleId)).length;if(count===null||count===undefined)continue;const name=cleanName(substitute(c.template,{count})),channelId=handles[c.id]||c.channelId;if(channelId){const channel=cat.channels.find(n=>n.id===channelId);if(channel&&c.channelId&&!handles[c.id]){await this.discord.patch('/channels/'+channelId,{permission_overwrites:this.counterOverwrites(channelId)});handles[c.id]=channelId;await this.store.save();}if(!channel){delete handles[c.id];await this.store.save();if(c.channelId)continue;}else if(channel.name!==name)await this.discord.patch('/channels/'+channelId,{name});if(channel)continue;}const created=await this.discord.post('/guilds/'+this.config.guildId+'/channels',{name,type:2,parent_id:c.categoryId,permission_overwrites:this.counterOverwrites(c.categoryId)});handles[c.id]=created.id;await this.store.save();this.cacheAt=0;}this.lastStats=this.now();}
  async tick(){try{await this.ticketModule.recover();}catch{}try{await this.recoverRooms();}catch{}for(const t of [...this.store.db.timers])if(t.expires<=this.now()){try{await this.roleChange(t.userId,t.roleId,false,true);}catch(error){if(error.status!==404)continue;}this.store.db.timers=this.store.db.timers.filter(n=>n!==t);await this.store.save();}if(this.voiceReady&&(!this.gateway||this.gateway.status==='online')){for(const [id,room] of Object.entries(this.store.db.rooms)){
-   if(this.roomOccupied(id))await this.ensureVoicePanel(id);
-   else if(this.now()-room.createdAt>=30000)await this.cleanRoom(id).catch(()=>this.onError('Impossible de fermer un vocal vide.'));
+   if(this.roomOccupied(id)){
+    await this.reassignRoomOwner(id);
+    await this.ensureVoicePanel(id);
+   }else if(this.now()-room.createdAt>=30000)await this.cleanRoom(id).catch(()=>this.onError('Impossible de fermer un vocal vide.'));
   }for(const grant of [...this.store.db.voiceGrants])if(!this.voices.has(grant.userId)||!this.settings.autoroles.enabled||grant.roleId!==this.settings.autoroles.voice.roleId)await this.removeVoiceGrant(grant);}await this.statistics();}
  async publishMessage(id){if(!this.settings.messages.enabled)fail('Active le module Messages.');const item=this.settings.messages.items.find(m=>m.id===id);if(!item?.channelId)fail('Choisis un message et son salon.');await this.validate('messages',this.settings.messages);const existing=this.store.db.messages[id],snapshot={...structuredClone(item),id:randomUUID()},payload=messagePayload(snapshot,{publishedId:snapshot.id});if(existing?.channelId===item.channelId){await this.discord.patch('/channels/'+item.channelId+'/messages/'+existing.messageId,payload);this.store.db.messages[id]={channelId:item.channelId,messageId:existing.messageId,snapshot};}else{if(existing)fail('Ce message est déjà publié dans un autre salon. Duplique son brouillon pour le publier ailleurs.');const sent=await this.discord.post('/channels/'+item.channelId+'/messages',payload);this.store.db.messages[id]={channelId:item.channelId,messageId:sent.id,snapshot};}await this.store.save();return this.store.db.messages[id];}
  async messageClick(i,id,index){if(!this.settings.messages.enabled)fail('Ce module est désactivé.');const record=Object.entries(this.store.db.messages).find(([key,m])=>this.settings.messages.items.some(item=>item.id===key)&&m.snapshot.id===id&&m.messageId===i.message?.id&&m.channelId===i.channel_id)?.[1],button=record?.snapshot.buttons[index];if(!button)fail('Ce bouton n’est plus disponible.');if(button.action==='ticket')return this.ticketModule.open(i,'');if(button.action!=='role')fail('Action inconnue.');const userId=memberId(i);

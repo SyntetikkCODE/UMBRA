@@ -13,17 +13,58 @@ async function targets(c,binding,ids){await c.page.locator('[data-action=radioTa
 async function sid(c){return c.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return voice.primaryRoom.localParticipant.sid;});}
 try{
  const rtc=new RoomServiceClient('http://127.0.0.1:20136',key,secret);await until(async()=>{await rtc.listRooms();return true;},'RTC ready');api=await startApi({dataDir:path.join(dir,'server'),port:0,joinCode:'test',apiKey:key,apiSecret:secret,livekitUrl:'http://127.0.0.1:20136',publicVoiceUrl:'ws://127.0.0.1:20136'});
- const a=await client('RadioAdmin'),b=await client('RadioBravo'),c=await client('RadioCharlie'),d=await client('RadioMember');const make=async(client,name,roles=[])=>{const s=await action(client,{type:'create',name,kind:'Infanterie',mood:'Tactique',role:'Medic',roles});return s.squads.find(q=>q.name===name);},qa=await make(a,'ALPHA',['Infanterie']),qb=await make(b,'BRAVO'),qc=await make(c,'CHARLIE');await action(d,{type:'join',squadId:qa.id,slotId:qa.slots[1].id});const op=(await action(a,{type:'operationCreate',name:'RADIO OP',kind:'Match',server:'',description:'',startsAt:''})).operations.at(-1);for(const [client,q]of [[b,qb],[c,qc]])await action(client,{type:'operationJoin',operationId:op.id,squadId:q.id});
+ const a=await client('RadioAdmin'),b=await client('RadioBravo'),c=await client('RadioCharlie'),d=await client('RadioMember');const make=async(client,name,roles=[])=>{const s=await action(client,{type:'create',name,kind:'Infanterie',mood:'Tactique',role:'Medic',roles});return s.squads.find(q=>q.name===name);},qa=await make(a,'ALPHA',['Infanterie']),qb=await make(b,'BRAVO'),qc=await make(c,'CHARLIE');await action(d,{type:'join',squadId:qa.id,slotId:qa.slots[1].id});const op=(await action(a,{type:'operationCreate',name:'RADIO OP',kind:'Match',server:'',description:'',startsAt:'',squadIds:[]})).operations.at(-1);for(const [client,q]of [[b,qb],[c,qc]])await action(client,{type:'operationJoin',operationId:op.id,squadId:q.id});
  for(const client of [a,b,c,d]){await client.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');await voice.configure({mode:'ptt'});});await client.page.locator('.sidebar [data-action=voiceConnect]').click();await until(()=>client.page.locator('[data-voice-status]').textContent().then(t=>t==='Voix connectée'),'Connected');}
  await d.page.locator('[data-nav=settings]').click();assert.equal(await d.page.locator('[data-tab=members]').count(),0);for(const tab of ['voice','transmission','video','sounds','diagnostics','overlay','shortcuts','account','application','network','updates','backups','patchnotes']){await d.page.locator('[data-action=settingsTab][data-tab='+tab+']').click();assert.equal(await d.page.locator('[data-settings-page='+tab+']').count(),1);if(tab==='voice'){assert.equal(await d.page.locator('#overlay-settings').count(),0);assert.equal(await d.page.locator('#camera-select').count(),0);assert.equal(await d.page.locator('#notification-sounds').count(),0);}if(tab==='overlay'){assert.equal(await d.page.locator('#overlay-settings').count(),1);await d.page.screenshot({path:path.join(dir,'overlay-settings.png')});}if(tab==='shortcuts')assert.equal(await d.page.locator('[data-action=shortcut]').count(),0);}
+ const settingsSearch=d.page.locator('#settings-search');
+ await settingsSearch.fill('sensibilite gate');
+ assert.deepEqual(await d.page.locator('#settings-results [data-tab]').evaluateAll(list=>list.map(el=>el.dataset.tab)),['transmission']);
+ await settingsSearch.press('Enter');
+ assert.equal(await d.page.locator('[data-settings-page=transmission]').count(),1);
+ assert.equal(await settingsSearch.inputValue(),'');
+ assert.equal(await d.page.locator('.settings-nav.is-searching').count(),0);
+ await d.page.locator('.settings-page').evaluate(el=>el.style.width='620px');
+ const compactSelect=d.page.locator('#settings-directory-select');await compactSelect.waitFor();
+ await compactSelect.selectOption('overlay');await d.page.locator('#overlay-settings').waitFor();
+ await d.page.screenshot({path:path.join(dir,'reglages.png')});
+ await d.page.locator('.settings-page').evaluate(el=>el.style.removeProperty('width'));
  await d.page.locator('[data-nav=command]').click();assert.equal(await d.page.locator('[data-action=shortcut]').count(),3);
  const bindings=[];for(const [key,name,ids]of [[firstKey,'Appel Bravo',[qb.id]],[secondKey,'Groupe',[qb.id,qc.id]]]){await d.page.getByRole('button',{name:'Ajouter une liaison',exact:true}).click();await d.page.locator('#radio-name').fill(name);await d.page.locator('#shortcut-capture').press(key.replace(/^Ctrl\+/,'Control+'));await d.page.locator('#shortcut-capture').press('Enter');await d.page.locator('#modal').waitFor({state:'hidden'});const binding=(await d.page.evaluate(()=>JSON.parse(localStorage.getItem('hex-radio-shortcuts')))).at(-1);bindings.push(binding.id);await targets(d,binding.id,ids);}
+ const primaryStatus=d.page.locator('[data-radio-status=primary]'),opStatus=d.page.locator('[data-radio-status=broadcast]');
+ assert.equal(await primaryStatus.innerText(),'Prêt');assert.equal(await opStatus.innerText(),'Hors opération');
+ await d.page.locator('[data-action=radioTargets][data-id="'+bindings[1]+'"]').click();
+ const targetSearch=d.page.locator('#radio-target-search');await targetSearch.fill('BRAVO');
+ assert.equal(await d.page.locator('[data-radio-target]:visible').count(),1);
+ assert.equal(await d.page.locator('input[name=squad][value="'+qc.id+'"]').isChecked(),true);
+ await d.page.locator('#dialog-form [type=submit]').click();await d.page.locator('#modal').waitFor({state:'hidden'});
+ const hold=d.page.locator('[data-ptt="'+bindings[0]+'"]');await hold.focus();
+ await d.page.keyboard.down('Space');
+ await until(()=>d.page.locator('[data-radio-status="'+bindings[0]+'"]').innerText().then(text=>text==='En émission'),'Keyboard PTT updates the status');
+ await until(async()=>await level(b,'direct:'+qb.id,d.id)>.001,'Focused PTT uses the configured link');
+ await d.page.keyboard.up('Space');await silence(b,d.id);
  await d.page.screenshot({path:path.join(dir,'radio.png')});const stable=await Promise.all([a,b,c,d].map(sid));await d.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].hide());
  await keyEvent(d,firstKey,true);await until(async()=>await level(b,'direct:'+qb.id,d.id)>.001,'Bravo receives native radio');await silence(c,d.id);await silence(a,d.id);await keyEvent(d,firstKey,false);await silence(b,d.id);
  await keyEvent(d,secondKey,true);for(const [client,q]of [[b,qb],[c,qc]])await until(async()=>await level(client,'direct:'+q.id,d.id)>.001,'Group receives '+q.name);await silence(a,d.id);await keyEvent(d,secondKey,false);await silence(b,d.id);await silence(c,d.id);
  assert.deepEqual(await Promise.all([a,b,c,d].map(sid)),stable,'Target configuration and calls preserve all primary sessions');
  for(const [client,q]of [[b,qb],[c,qc]])await action(client,{type:'briefingJoin',operationId:op.id,squadId:q.id});await until(async()=>await b.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return voice.label.startsWith('Briefing');})&&await c.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return voice.label.startsWith('Briefing');}),'Both target squads share briefing');assert.equal(await b.page.evaluate(async()=>(await import('./src/app.mjs')).voice.primaryRoom.name),await c.page.evaluate(async()=>(await import('./src/app.mjs')).voice.primaryRoom.name));
  await keyEvent(d,firstKey,true);await until(async()=>await level(b,'direct:'+qb.id,d.id)>.001,'Selected squad still receives during briefing');await silence(c,d.id);await keyEvent(d,firstKey,false);
+ const primary=client=>client.page.evaluate(async()=>{
+  const {voice}=await import('./src/app.mjs'),entry=voice.rooms.get('primary');
+  return entry?.room.state==='connected'?{room:entry.channel.room,operation:entry.channel.operationId}:null;
+ });
+ for(let round=0;round<3;round++){
+  const before=await primary(b);
+  await action(c,{type:'briefingLeave',operationId:op.id,squadId:qc.id});
+  await until(async()=>{
+   const [remaining,departed]=await Promise.all([primary(b),primary(c)]);
+   return remaining?.operation===op.id&&remaining.room!==before.room&&departed?.operation===null;
+  },'Briefing and squad receive their new routes automatically');
+  const remaining=await primary(b);
+  await action(c,{type:'briefingJoin',operationId:op.id,squadId:qc.id});
+  await until(async()=>(await primary(c))?.room===remaining.room,'Squad returns to the active briefing');
+  assert.deepEqual(await primary(b),remaining,'A returning squad keeps the briefing in the same room');
+  assert.deepEqual(await Promise.all([a,d].map(sid)),[stable[0],stable[3]],'Players outside the briefing stay connected');
+ }
  const rebound=await d.page.evaluate(async({id,target})=>{const {voice}=await import('./src/app.mjs'),before=voice.primaryRoom.localParticipant.sid,keys=voice.radioBindings.map(b=>b.key);await voice.configureRadioBindings(voice.radioBindings.map(b=>({...b,squadIds:b.id===id?[target]:[]})));return {before,after:voice.primaryRoom.localParticipant.sid,keys,afterKeys:voice.radioBindings.map(b=>b.key)};},{id:bindings[0],target:qc.id});assert.equal(rebound.before,rebound.after);assert.deepEqual(rebound.keys,rebound.afterKeys);
  await keyEvent(d,firstKey,true);await until(async()=>await level(c,'direct:'+qc.id,d.id)>.001,'Reassigned same key reaches Charlie');await silence(b,d.id);await keyEvent(d,firstKey,false);
  await action(a,{type:'delete',squadId:qc.id});await until(()=>d.page.locator('[data-radio-binding="'+bindings[0]+'"] .radio-row-title small').textContent().then(t=>t.includes('indisponible')),'Deleted target stays visible without losing its key');assert.equal(await d.page.evaluate(()=>JSON.parse(localStorage.getItem('hex-radio-shortcuts'))[0].key),firstKey);

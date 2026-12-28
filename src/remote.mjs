@@ -27,7 +27,7 @@ export class Remote {
  async resume(token){this.token=token;try{const result=await this.request('state');this.closed=false;this.listen();return result;}catch(error){this.token=null;throw error;}}
  listen() {
   clearTimeout(this.retry);this.socket?.removeAllListeners();this.socket?.on('error',()=>{});this.socket?.terminate();
-  const address=this.base.replace(/^http/,'ws')+'/events';
+  const address=this.base.replace(/^http/,'ws')+'/events?presence=1';
   const ws=new WebSocket(address,{headers:{Authorization:'Bearer '+this.token}});this.socket=ws;
   ws.on('message',raw=>{try{this.onEvent(JSON.parse(raw));}catch{}});
   ws.on('open',()=>{this.voiceStatus(this.voiceFlags);this.onEvent({type:'network',connected:true});});

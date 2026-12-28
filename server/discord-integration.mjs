@@ -8,6 +8,11 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const metadata=db=>db.discordIntegration||{version:1,links:[],codes:[],nights:{}};
 const fingerprint=(state,q)=>{const squad=structuredClone(q);if(deputyIds(q).length<=1)delete squad.deputyIds;return digest(JSON.stringify({squad,operation:operationForSquad(state,q.id)?.id||null}));};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const storedSquadType=(night,id)=>night?.squadTypes?.[id]??night?.plan?.squads.find(q=>q.id===id)?.type;
+function discordSquadType(squad,declared){
+ const compatible=Object.keys(APP_SQUAD_TYPES).filter(type=>APP_SQUAD_TYPES[type].kind===squad.type);
+ return compatible.find(type=>type===declared)??compatible.find(type=>APP_SQUAD_TYPES[type].icon===squad.icon)??compatible[0]??'INFANTERIE';
+}
 
 export class DiscordIntegration{
  constructor(accounts,{now=()=>new Date()}={}){this.accounts=accounts;this.now=now;this.failures=new Map();}
@@ -30,14 +35,18 @@ export class DiscordIntegration{
  resetDay({day}){return this.accounts.serialized(async()=>{
   validateDay(day);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le nettoyage quotidien accompagne le message à partir de 10 h, heure de Paris.');
   const db=structuredClone(this.accounts.db),data=metadata(db),state=db.state;
-  if(data.dailyResets?.[day])return {changed:false,removed:0,at:data.dailyResets[day].at};
+  if(data.dailyResets?.[day])return {changed:false,removed:0,removedOperations:0,at:data.dailyResets[day].at};
   // Keep squads already prepared for the new evening, including when an
   // interaction reached the API just before the scheduler posted the message.
-  const today=new Set(data.nights[day]?.squadIds||[]),removed=state.squads.filter(q=>q.formation!=='fixed'&&!today.has(q.id)),ids=new Set(removed.map(q=>q.id));
+  const today=new Set(data.nights[day]?.squadIds||[]),removed=state.squads.filter(q=>!today.has(q.id)),ids=new Set(removed.map(q=>q.id));
+  const pastOperationIds=new Set(Object.entries(data.nights).filter(([date,night])=>date<day&&night.operationId).map(([,night])=>night.operationId));
+  const operations=state.operations.filter(o=>pastOperationIds.has(o.id));
   const operationLinks=state.operations.filter(o=>o.squadIds.some(id=>ids.has(id))).map(o=>({id:o.id,squadIds:[...o.squadIds],briefingSquadIds:[...o.briefingSquadIds]}));
-  state.squads=state.squads.filter(q=>!ids.has(q.id));for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!ids.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!ids.has(id));}
-  const at=this.now().toISOString();data.dailyResets={...data.dailyResets,[day]:{at,squads:removed,operationLinks}};db.discordIntegration=data;
-  validateState(state);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le créneau du nettoyage quotidien est terminé.');await this.accounts.commit(db);return {changed:true,removed:removed.length,at};
+  state.squads=state.squads.filter(q=>!ids.has(q.id));
+  state.operations=state.operations.filter(o=>!pastOperationIds.has(o.id));
+  for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!ids.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!ids.has(id));}
+  const at=this.now().toISOString();data.dailyResets={...data.dailyResets,[day]:{at,squads:removed,operations,operationLinks}};db.discordIntegration=data;
+  validateState(state);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le créneau du nettoyage quotidien est terminé.');await this.accounts.commit(db);return {changed:true,removed:removed.length,removedOperations:operations.length,at};
  });}
  finalize({day,signups=[]}){return this.accounts.serialized(async()=>{
   validateDay(day);if(parisClock(this.now()).day!==day||nightPhase(day,this.now())!=='locked')throw new Error('L’opération est créée à partir de 20 h 30, heure de Paris.');
@@ -47,11 +56,11 @@ export class DiscordIntegration{
   const night=data.nights[day]??={revision:0,plan:{squads:[],assignments:[],waiting:[]},squadIds:[],fingerprints:{}};
   if(night.finalizedAt)return {changed:false,operation:state.operations.find(o=>o.id===night.operationId)||null};
   if(night.operationId){const operation=state.operations.find(o=>o.id===night.operationId);return {changed:false,operation:operation?{id:operation.id,name:operation.name,startsAt:operation.startsAt}:null};}
-  const links=new Map(data.links.map(l=>[l.discordId,l.playerId])),occupied=new Set(state.squads.filter(q=>q.formation!=='fixed').flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[]))),remaining=signups.filter(p=>links.has(p.discordId)&&state.players.some(t=>t.id===links.get(p.discordId))&&!occupied.has(links.get(p.discordId))),creator=state.players.find(p=>p.admin)?.id;
+  const links=new Map(data.links.map(l=>[l.discordId,l.playerId])),occupied=new Set(state.squads.flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[]))),remaining=signups.filter(p=>links.has(p.discordId)&&state.players.some(t=>t.id===links.get(p.discordId))&&!occupied.has(links.get(p.discordId))),creator=state.players.find(p=>p.admin)?.id;
   if(remaining.length&&!creator)throw new Error('Un administrateur est requis pour préparer les renforts.');
   for(let i=0;i<remaining.length;i+=16){const q={id:randomUUID(),name:'Infanterie · Renforts'+(remaining.length>16?' '+(i/16+1):''),formation:'temporary',type:'Infanterie',icon:'users',mood:'Tactique',leaderId:null,deputyId:null,deputyIds:[],createdBy:creator,awaitingLeader:true,slots:remaining.slice(i,i+16).map(p=>({id:randomUUID(),role:p.role,playerId:links.get(p.discordId)}))};state.squads.push(q);night.squadIds.push(q.id);night.fingerprints[q.id]=fingerprint(state,q);}
   night.finalizedAt=this.now().toISOString();
-  const squads=state.squads.filter(q=>night.squadIds.includes(q.id)&&q.formation==='temporary'&&(q.leaderId||q.awaitingLeader)&&!operationForSquad(state,q.id));
+  const squads=state.squads.filter(q=>night.squadIds.includes(q.id)&&(q.leaderId||q.awaitingLeader)&&!operationForSquad(state,q.id));
   if(!squads.length){db.discordIntegration=data;await this.accounts.commit(db);return {changed:true,operation:null};}
   const managed=new Set(squads.filter(q=>fingerprint(state,q)===night.fingerprints[q.id]).map(q=>q.id)),[year,month,date]=day.split('-');
   const operation={id:randomUUID(),name:'OP '+date+'/'+month+'/'+year+' 21:00',type:'Match',phase:'Préparation',description:'',server:'',startsAt:day+'T21:00',createdBy:squads[0].leaderId||creator||squads[0].createdBy,squadIds:squads.map(q=>q.id),briefingSquadIds:[]};
@@ -61,17 +70,17 @@ export class DiscordIntegration{
  });}
  ownership(day,activeSquadIds=new Set()){
   const state=this.accounts.db.state,data=metadata(this.accounts.db),current=data.nights[day],editable=new Set(),obsolete=new Set(),protectedIds=new Set();
-  for(const [date,night]of Object.entries(data.nights))for(const id of night.squadIds){const q=state?.squads.find(q=>q.id===id);if(!q)continue;const unchanged=q.formation==='temporary'&&fingerprint(state,q)===night.fingerprints[id];if(!unchanged){protectedIds.add(id);continue;}if(date===day)editable.add(id);else if(date<day&&!activeSquadIds.has(id))obsolete.add(id);}
+  for(const [date,night]of Object.entries(data.nights))for(const id of night.squadIds){const q=state?.squads.find(q=>q.id===id);if(!q)continue;const unchanged=fingerprint(state,q)===night.fingerprints[id];if(!unchanged){protectedIds.add(id);continue;}if(date===day)editable.add(id);else if(date<day&&!activeSquadIds.has(id))obsolete.add(id);}
   return {current,editable,obsolete,protectedIds};
  }
  snapshot(activeSquadIds=new Set()){
   const db=this.accounts.db,day=parisClock(this.now()).day,{editable,obsolete,protectedIds}=this.ownership(day,activeSquadIds),state=db.state;
-  const links=metadata(db).links.filter(l=>db.accounts.some(a=>a.id===l.playerId)),discordIds=new Map(links.map(l=>[l.playerId,l.discordId])),tracked=new Set(metadata(db).nights[day]?.squadIds||[]),visiblePlan={squads:[],assignments:[],waiting:[]};
-  for(const q of state?.squads||[])if(tracked.has(q.id)&&q.formation==='temporary'){
-   visiblePlan.squads.push({id:q.id,name:q.name,type:Object.keys(APP_SQUAD_TYPES).find(type=>APP_SQUAD_TYPES[type].kind===q.type)||'INFANTERIE',slots:q.slots.map(t=>({id:t.id,role:t.role}))});
+  const night=metadata(db).nights[day],links=metadata(db).links.filter(l=>db.accounts.some(a=>a.id===l.playerId)),discordIds=new Map(links.map(l=>[l.playerId,l.discordId])),tracked=new Set(night?.squadIds||[]),visiblePlan={squads:[],assignments:[],waiting:[]};
+  for(const q of state?.squads||[])if(tracked.has(q.id)){
+   visiblePlan.squads.push({id:q.id,name:q.name,type:discordSquadType(q,storedSquadType(night,q.id)),slots:q.slots.map(t=>({id:t.id,role:t.role}))});
    for(const t of q.slots)if(t.playerId)visiblePlan.assignments.push({discordId:discordIds.get(t.playerId)||'hex:'+t.playerId,playerId:t.playerId,squadId:q.id,slotId:t.id,role:t.role,leader:q.leaderId===t.playerId});
   }
-  return {day,links,visiblePlan,players:(state?.players||[]).map(p=>({id:p.id,name:p.name})),occupiedTemporaryIds:[...new Set((state?.squads||[]).filter(q=>q.formation!=='fixed'&&!editable.has(q.id)&&!obsolete.has(q.id)).flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[])))],protectedSquadIds:[...protectedIds],appliedRevision:metadata(db).nights[day]?.revision??null,applied:metadata(db).nights[day]?.plan?{revision:metadata(db).nights[day].revision,plan:structuredClone(metadata(db).nights[day].plan),at:metadata(db).nights[day].appliedAt}:null};
+  return {day,links,visiblePlan,players:(state?.players||[]).map(p=>({id:p.id,name:p.name})),occupiedTemporaryIds:[...new Set((state?.squads||[]).filter(q=>!editable.has(q.id)&&!obsolete.has(q.id)).flatMap(q=>q.slots.flatMap(t=>t.playerId?[t.playerId]:[])))],protectedSquadIds:[...protectedIds],appliedRevision:metadata(db).nights[day]?.revision??null,applied:metadata(db).nights[day]?.plan?{revision:metadata(db).nights[day].revision,plan:structuredClone(metadata(db).nights[day].plan),at:metadata(db).nights[day].appliedAt}:null};
  }
  recruitProtected({day,squadId,slotId,leaderDiscordId,memberDiscordId,removePlayerId}){
   return this.accounts.serialized(async()=>{
@@ -82,7 +91,7 @@ export class DiscordIntegration{
     throw new Error('Affectation Discord invalide.');
    }
    const db=structuredClone(this.accounts.db),data=metadata(db),state=db.state;
-   const squad=state?.squads.find(q=>q.id===squadId&&q.formation==='temporary');
+   const squad=state?.squads.find(q=>q.id===squadId);
    const leader=data.links.find(link=>link.discordId===leaderDiscordId);
    if(!squad||!leader||squad.leaderId!==leader.playerId||!data.nights[day]?.squadIds.includes(squadId)){
     throw new Error('Seul le chef actuel peut gérer les joueurs de cette squad du soir.');
@@ -125,7 +134,12 @@ export class DiscordIntegration{
   state.squads=[...state.squads.filter(q=>!replaced.has(q.id)),...desired];const removed=new Set([...replaced].filter(id=>!desired.some(q=>q.id===id)));
   for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!removed.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!removed.has(id));}
   validateState(state);const tracked=[...new Set([...(previous?.squadIds||[]).filter(id=>protectedIds.has(id)),...desired.map(q=>q.id)])];
-  const appliedAt=this.now().toISOString();data.nights[day]={revision,requestHash,plan:structuredClone(plan),appliedAt,squadIds:tracked,fingerprints:Object.fromEntries(tracked.map(id=>[id,protectedIds.has(id)?previous.fingerprints[id]:fingerprint(state,state.squads.find(q=>q.id===id))]))};
+  const squadTypes=new Map(plan.squads.map(q=>[q.id,q.type]));
+  for(const id of tracked){
+   const type=storedSquadType(previous,id);
+   if(protectedIds.has(id)&&type)squadTypes.set(id,type);
+  }
+  const appliedAt=this.now().toISOString();data.nights[day]={revision,requestHash,plan:structuredClone(plan),appliedAt,squadIds:tracked,squadTypes:Object.fromEntries(squadTypes),fingerprints:Object.fromEntries(tracked.map(id=>[id,protectedIds.has(id)?previous.fingerprints[id]:fingerprint(state,state.squads.find(q=>q.id===id))]))};
   db.discordIntegration=data;if(!canSynchronize(day,this.now()))throw new Error('Le verrouillage de 20 h 30 est atteint.');
   if(same(db,this.accounts.db))return {revision,changed:false};await this.accounts.commit(db);return {revision,changed:true,squads:desired.length,appliedAt};
  });}

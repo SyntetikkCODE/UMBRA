@@ -8,20 +8,68 @@ const action=(c,a)=>c.page.evaluate(a=>window.desktop.action(a),a);
 async function drag(page,source,target,after=false){const dataTransfer=await page.evaluateHandle(()=>new DataTransfer()),bounds=await target.boundingBox();await source.dispatchEvent('dragstart',{dataTransfer});await target.dispatchEvent('dragover',{dataTransfer,clientY:bounds.y+(after?bounds.height-2:2)});assert.equal(await target.evaluate(e=>e.classList.contains('order-target')),true);await target.dispatchEvent('drop',{dataTransfer,clientY:bounds.y+(after?bounds.height-2:2)});await dataTransfer.dispose();}
 try{
  const a=await client('PolishAdmin'),b=await client('PolishMember');const ids=[];
- for(const name of ['INFANTERIE','FOB','RECON','PILOTES']){const s=await action(a,{type:'create',join:false,name,kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Infanterie','Pilote']});ids.push(s.squads.at(-1).id);}
+ for(const name of ['INFANTERIE','FOB','RECON','PILOTES']){const s=await action(a,{type:'create',join:false,name,kind:'Infanterie',mood:'Tactique',role:'Medic',roles:['Infanterie','Pilote','Medic','Libre','Builders','Recon']});ids.push(s.squads.at(-1).id);}
  const one=(await action(a,{type:'operationCreate',name:'OPÉRATION AUBE',kind:'Match',server:'Serveur de test',description:'Préparation avant match.',startsAt:''})).operations.at(-1),two=(await action(a,{type:'operationCreate',name:'OPÉRATION SOIR',kind:'Match',server:'',description:'',startsAt:''})).operations.at(-1);
  await action(a,{type:'operationAssign',squadId:ids[0],operationId:one.id});await action(a,{type:'operationAssign',squadId:ids[1],operationId:one.id});
- await until(()=>a.page.locator('.squad-card').count().then(n=>n===4),'Cards synchronized');const detail=a.page.locator('[data-operation-details="'+one.id+'"]');assert.equal(await detail.getAttribute('open'),null);assert.ok((await a.page.locator('[data-operation="'+one.id+'"]').boundingBox()).height<170);await detail.locator('summary').click();assert.equal(await detail.evaluate(e=>e.open),true);
- await a.page.evaluate(()=>{window.__rail=document.querySelector('#channel-rail');window.__card=document.querySelector('.squad-card');window.__main=document.querySelector('.content-scroll');});await action(b,{type:'profile',name:'PolishMember',bio:'Profil mis à jour'});await pause(350);assert.deepEqual(await a.page.evaluate(()=>[window.__rail===document.querySelector('#channel-rail'),window.__card===document.querySelector('.squad-card'),window.__main===document.querySelector('.content-scroll')]),[true,true,true]);assert.equal(await detail.evaluate(e=>e.open),true);
+ const roster=api.accounts.db.state.squads.find(q=>q.id===ids[0]);
+ for(const [index,name] of ['Éclair','Benoît','Cédric','Diane','Enzo','Fabrice'].entries()){
+  const playerId=(await api.accounts.register({name,password:'polish-password'})).state.currentUserId;
+  await action(a,{type:'assign',squadId:roster.id,slotId:roster.slots[index].id,playerId});
+ }
+ const squadCard=a.page.locator('[data-squad="'+roster.id+'"]');
+ assert.equal(await squadCard.locator('.squad-member-row').count(),4);
+ await squadCard.locator('.card-roster-toggle').click();
+ assert.equal(await squadCard.locator('.squad-member-row').count(),6);
+ await squadCard.locator('.card-roster-toggle').click();
+ assert.equal(await squadCard.locator('.squad-member-row').count(),4);
+ const search=a.page.locator('#search');
+ await search.fill('eclair');
+ assert.equal(await a.page.locator('.squad-card').count(),1);
+ await search.fill('operation aube');
+ assert.equal(await a.page.locator('.squad-card').count(),2);
+ await search.clear();
+ await until(()=>a.page.locator('.squad-card').count().then(n=>n===4),'Cards synchronized');const detail=a.page.locator('[data-operation-details="'+one.id+'"]');assert.equal(await detail.getAttribute('open'),null);assert.ok((await a.page.locator('[data-operation="'+one.id+'"]').boundingBox()).height<130);await detail.locator('summary').click();assert.equal(await detail.evaluate(e=>e.open),true);
+ await a.page.evaluate(()=>{window.__rail=document.querySelector('#channel-rail');window.__card=document.querySelector('.squad-card');window.__main=document.querySelector('.content-scroll');});await action(b,{type:'profile',name:'PolishMember',description:'Profil mis à jour'});await pause(350);assert.deepEqual(await a.page.evaluate(()=>[window.__rail===document.querySelector('#channel-rail'),window.__card===document.querySelector('.squad-card'),window.__main===document.querySelector('.content-scroll')]),[true,true,true]);assert.equal(await detail.evaluate(e=>e.open),true);
  await a.page.locator('[data-nav=command]').click();await a.page.locator('[data-nav=operations]').click();assert.equal(await detail.evaluate(e=>e.open),true);await detail.locator('summary').click();
  await a.page.locator('.card-menu').first().click();assert.equal(await a.page.getByRole('menuitem',{name:'Modifier l’escouade'}).isEnabled(),true);await a.page.keyboard.press('Escape');
- await until(()=>a.page.locator('.rail-text[data-chat-select^="squad:"]').count().then(n=>n===4),'Squad text channels loaded');const rows=a.page.locator('[data-rail-group=temporary] .rail-text'),textId='squad:'+ids[3],text=a.page.locator('[data-chat-select="'+textId+'"]'),general=a.page.locator('[data-chat-select=announcements]'),target=a.page.locator('[data-chat-select="squad:'+ids[2]+'"]');await text.scrollIntoViewIfNeeded();await drag(a.page,text,target);assert.equal(await rows.first().getAttribute('data-chat-select'),textId);
- await a.page.locator('[data-nav=settings]').click();await a.page.locator('[data-nav=operations]').click();assert.equal(await rows.first().getAttribute('data-chat-select'),textId);assert.equal(await b.page.locator('#rail-text-channels .rail-text').first().getAttribute('data-chat-select'),'general');
- await general.click({button:'right'});await a.page.locator('[data-channel-menu=pin]').click();assert.equal(await a.page.locator('#rail-text-channels .rail-text').first().getAttribute('data-chat-select'),'announcements');
- await a.page.reload();await a.page.locator('[data-nav=operations]').waitFor();await until(()=>rows.count().then(n=>n===2),'Channels loaded after reload');assert.deepEqual(await rows.evaluateAll(r=>r.slice(0,2).map(n=>n.dataset.chatSelect)),[textId,'squad:'+ids[2]]);
+ const rows=a.page.locator('[data-rail-group=squads] .rail-squad[data-id]'),voiceRow=id=>a.page.locator('.rail-squad[data-id="'+id+'"]');
+ await drag(a.page,voiceRow(ids[3]),voiceRow(ids[2]));
+ assert.equal(await rows.first().getAttribute('data-id'),ids[3]);
+ await a.page.locator('[data-nav=settings]').click();await a.page.locator('[data-nav=operations]').click();
+ assert.equal(await rows.first().getAttribute('data-id'),ids[3]);
+ const general=a.page.locator('[data-chat-select=announcements]');
+ await general.click({button:'right'});await a.page.locator('[data-channel-menu=pin]').click();
+ assert.equal(await a.page.locator('#rail-text-channels .rail-text').first().getAttribute('data-chat-select'),'announcements');
+ const toggle=a.page.locator('[data-operation="'+one.id+'"] .operation-toggle'),rosterPanel=a.page.locator('[data-operation-group="'+one.id+'"] .operation-squads');
+ await toggle.click();
+ assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await rosterPanel.isVisible(),false);
+ await search.fill('eclair');
+ assert.equal(await rosterPanel.isVisible(),true);
+ await search.clear();
+ assert.equal(await rosterPanel.isVisible(),false);
+ await a.page.reload();await a.page.locator('[data-nav=operations]').waitFor();
+ await until(()=>rows.count().then(n=>n===2),'Voice channels loaded after reload');
+ assert.deepEqual(await rows.evaluateAll(r=>r.map(n=>n.dataset.id)),[ids[3],ids[2]]);
+ assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+ await voiceRow(ids[2]).click({button:'right'});
+ await a.page.getByRole('menuitem',{name:'Changer d’opération'}).click();
+ await a.page.locator('#modal select[name=operation]').selectOption(one.id);
+ await a.page.locator('#dialog-form [type=submit]').click();
+ await a.page.locator('#modal').waitFor({state:'hidden'});
+ assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ assert.equal(await rosterPanel.locator('.squad-card').count(),3);
+ await squadCard.locator('[data-action=detail]').click();
+ assert.equal(await a.page.locator('.squad-vacancies th').textContent(),'1 poste libre');
+ assert.equal(await a.page.locator('.squad-vacancies [data-action=assign]').count(),1);
+ await a.page.locator('.squad-detail-nav [data-action=operations]').click();
  // Keyed patch updates only changed attributes/text. Runtime media and user input survive.
  const dom=await a.page.evaluate(async()=>{const {patchHTML}=await import('./src/dom-patch.mjs');const root=document.createElement('div');root.hidden=true;document.body.append(root);patchHTML(root,'<div id="stable"><input id="draft" value=""><span data-dom-key="counter">1</span><span data-dom-key="ring" class="speech-ring"></span></div>');const stable=root.firstChild,input=root.querySelector('input'),ring=root.querySelector('[data-dom-key=ring]');input.value='Brouillon';ring.classList.add('is-speaking');patchHTML(root,'<div id="stable"><input id="draft" value=""><span data-dom-key="counter">2</span><span data-dom-key="ring" class="speech-ring"></span></div>');const result={same:stable===root.firstChild,input:input===root.querySelector('input'),draft:input.value,ring:ring.classList.contains('is-speaking'),counter:root.querySelector('[data-dom-key=counter]').textContent};root.remove();return result;});assert.deepEqual(dom,{same:true,input:true,draft:'Brouillon',ring:true,counter:'2'});
- await a.page.locator('[data-nav=operations]').click();await a.page.screenshot({path:path.join(dir,'operations.png')});
- await a.page.emulateMedia({reducedMotion:'reduce'});assert.equal(await a.page.locator('.squad-card').first().evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
- assert.deepEqual(errors,[]);console.log('POLISH PASS: compact operations, persistent expanded details, stable DOM under remote update, card menu, personal text drag/drop and pin priority across reload, reduced motion and right-display placement. '+dir);
-}finally{for(const app of apps.reverse())await app.close().catch(()=>{});await api.close();}
+ await a.page.locator('[data-nav=operations]').click();
+ await a.page.emulateMedia({reducedMotion:'reduce'});
+ await a.page.locator('.content-scroll').evaluate(el=>el.scrollTop=0);
+ await a.page.locator('#toast.show').waitFor({state:'hidden',timeout:6000});
+ await a.page.screenshot({path:path.join(dir,'operations.png')});
+ assert.equal(await a.page.locator('.squad-card').first().evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
+ assert.deepEqual(errors,[]);console.log('POLISH PASS: compact operations, persistent expanded details, stable DOM under remote update, card menu, compact player previews, search, voice order, saved collapse and operation assignment from the menu, reduced motion and right-display placement. '+dir);
+}catch(error){for(const [i,app]of apps.entries())try{const page=await app.firstWindow();await page.screenshot({path:path.join(dir,'failure-'+i+'.png')});console.log('CLIENT',i,'TOAST',await page.locator('#toast').textContent());}catch{}throw error;}finally{for(const app of apps.reverse())await app.close().catch(()=>{});await api.close();}

@@ -1,6 +1,7 @@
 {
   "appId": "fr.lotus-order.hex",
   "productName": "HEXAGONE",
+  "protocols": [{ "name": "HEXAGONE", "schemes": ["hexagone"] }],
   "directories": {
     "output": "dist",
     "buildResources": "assets"

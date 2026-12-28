@@ -6,6 +6,7 @@ const {legacy,DEFAULT_SERVER_URL,canonicalServerUrl,profileDirectory,migrateOrig
 const {configureBackgroundRendering,keepWindowRendering}=require('./src/background-rendering.cjs');
 configureBackgroundRendering(app);
 const { pathToFileURL } = require('node:url');
+const {planningLink}=require('./src/planning-link.cjs');
 protocol.registerSchemesAsPrivileged(['hex',legacy.scheme].map(scheme=>({scheme,privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}})));
 app.setName('HEXAGONE');
 if(process.platform==='win32'&&distribution.channel!=='microsoft-store')app.setAppUserModelId('fr.lotus-order.hex');
@@ -29,7 +30,12 @@ app.on('before-quit',()=>{applicationAudio.stop();ptt?.stop();gamepadInput?.disp
 const {mediaPermissionCheck,mediaPermissionRequest}=require('./src/media-permissions.cjs');
 const withPreferences=state=>({...state,settings:{...defaultAudio,...(remote?audioPreferences:state.settings)}});
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+let pendingPlanning=process.argv.map(planningLink).find(Boolean)||null;
+app.on('second-instance', (_event,argv) => {
+  const link=argv.map(planningLink).find(Boolean);
+  if(link)pendingPlanning=link;
+  if(win){if(win.isMinimized())win.restore();win.focus();if(link)win.webContents.send('planning:open',link);}
+});
 const trusted = e => e.sender === win?.webContents && e.senderFrame?.url.startsWith('hex://app/');
 const guard = e => { if (!trusted(e)) throw new Error('Origine refusée'); };
 async function createWindow() {
@@ -105,6 +111,15 @@ app.whenReady().then(async () => {
   const handle = (channel, fn) => ipcMain.handle(channel, async (e, ...args) => {
     guard(e); if(startupError&&!remote&&!channel.startsWith('network:')&&!channel.startsWith('updates:')) throw new Error(startupError); return fn(...args);
   });
+  handle('planning:pending',()=>{const link=pendingPlanning;pendingPlanning=null;return link;});
+  handle('planning:read',week=>{
+    if(!remote?.token)throw new Error('Connecte-toi au serveur de la team.');
+    return remote.request('planning'+(week?'?week='+encodeURIComponent(week):''));
+  });
+  handle('planning:write',answer=>{
+    if(!remote?.token)throw new Error('Connecte-toi au serveur de la team.');
+    return remote.request('planning',answer);
+  });
   const {createUpdates}=require('./src/updates.cjs');
   updates=createUpdates({app,distribution,openStore:url=>shell.openExternal(url),changed:state=>{if(win&&!win.isDestroyed())win.webContents.send('updates:state',state);},beforeInstall:async()=>{ptt.stop();remote?.close();await accounts.queue;}});
   handle('updates:status',()=>updates.status());
@@ -170,7 +185,7 @@ app.whenReady().then(async () => {
     const result=await dialog.showOpenDialog(win,{title:'Importer les escouades',filters:[{name:'Sauvegarde HEX',extensions:['json']}],properties:['openFile']});
     if(result.canceled)return null;
     if((await fs.stat(result.filePaths[0])).size>20000000)throw new Error('Fichier trop volumineux');
-    const candidate=JSON.parse(await fs.readFile(result.filePaths[0],'utf8'));if(remote){const {validateState}=await import('./src/model.mjs');validateState(candidate);return candidate;}return accounts.validateImport(candidate);
+    const candidate=JSON.parse(await fs.readFile(result.filePaths[0],'utf8'));if(remote){const {upgradeState,validateState}=await import('./src/model.mjs');return validateState(upgradeState(candidate));}return accounts.validateImport(candidate);
   });
   handle('network:info',()=>({shared:!!remote,url:remote?.base||'',keys:ptt.keys,version:app.getVersion()}));
   handle('capture:sources',async()=>{if(remote)await remote.request('state');else accounts.session();win.show();win.focus();const sources=await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:300,height:180},fetchWindowIcons:false});captureSelection.list(sources);return sources.map(s=>({id:s.id,name:s.name,type:s.id.startsWith('screen:')?'screen':'application',applicationAudio:applicationAudio.supported(),thumbnail:s.thumbnail.toDataURL()}));});
