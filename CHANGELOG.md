@@ -4,6 +4,10 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 1.0.1 — Correctif de démarrage Windows (2026-12-28)
+
+- HEXAGONE démarre même si la récupération des anciens réglages échoue.
+
 ## 1.0.0 — HEXAGONE 1.0 (2026-12-28)
 
 - Toutes les escouades sont regroupées dans SQUAD. Les admins déplacent un joueur en le glissant sur une autre squad.

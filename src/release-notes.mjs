@@ -3,6 +3,14 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "1.0.1",
+  "title": "Correctif de démarrage Windows",
+  "date": "2026-12-28",
+  "changes": [
+    "HEXAGONE démarre même si la récupération des anciens réglages échoue."
+  ]
+},
+{
   "version": "1.0.0",
   "title": "HEXAGONE 1.0",
   "date": "2026-12-28",

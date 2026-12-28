@@ -47,7 +47,13 @@ async function createWindow() {
   win.webContents.on('render-process-gone',()=>{applicationAudio.stop();voiceOverlay?.clear();});
   win.webContents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)applicationAudio.stop();});
   win.on('closed',()=>{stopGamepadCapture?.();ptt?.stop();applicationAudio.stop();voiceOverlay?.close();});
-  try{await migrateOriginStorage(win);}catch(error){dialog.showErrorBox('HEXAGONE','Impossible de récupérer les anciens réglages. Tes données ont été conservées.');throw error;}
+  try{
+    await migrateOriginStorage(win);
+  }catch(error){
+    // Legacy storage is optional. Leave the migration marker unset so a later
+    // launch can retry without resetting preferences or blocking the updater.
+    console.warn('Migration des anciens réglages reportée.',error.code||error.name);
+  }
   win.once('ready-to-show', () => placement?win.showInactive():win.show());
   await win.loadURL('hex://app/index.html');
 }
