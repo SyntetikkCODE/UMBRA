@@ -16,6 +16,69 @@ async function stop(client){await client.page.evaluate(async()=>{const {voice}=a
 async function level(client,kind,id){return client.page.evaluate(async({kind,id})=>{const {voice}=await import('./src/app.mjs'),received=[...voice.rooms.get(kind)?.received?.values()||[]].find(r=>r.element.dataset.voiceParticipant===id);if(!received)return 0;window.__radioProbes??=new Map();const key=kind+':'+id;let probe=window.__radioProbes.get(key);if(!probe||probe.id!==received.graph.stream.id){await probe?.context.close();const context=new AudioContext();await context.resume();const analyser=context.createAnalyser();analyser.fftSize=4096;context.createMediaStreamSource(received.graph.stream).connect(analyser);const silent=context.createGain();silent.gain.value=0;analyser.connect(silent);silent.connect(context.destination);probe={context,analyser,id:received.graph.stream.id};window.__radioProbes.set(key,probe);}const samples=new Float32Array(4096);probe.analyser.getFloatTimeDomainData(samples);return Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)*received.element.volume;},{kind,id});}
 async function hears(client,kind,id){await until(async()=>await level(client,kind,id)>.001,'Audio received '+kind);}
 async function silence(client,kind,id){await pause(400);assert.ok(await level(client,kind,id)<.0005,'No cross-operation audio');}
+async function testLinkedVoice({a,b,c,qa,qc,one}){
+ const rail=(client,id)=>client.page.locator('.rail-squad[data-id="'+id+'"]');
+ const route=client=>client.page.evaluate(async()=>{
+  const {voice}=await import('./src/app.mjs'),primary=voice.rooms.get('primary');
+  if(voice.connecting||primary?.room.state!=='connected')return null;
+  return {
+   channel:primary.channel,sid:primary.room.localParticipant.sid,
+   leaders:voice.rooms.get('leaders')?.room.localParticipant.sid,
+   broadcast:voice.rooms.get('broadcast')?.room.localParticipant.sid
+  };
+ });
+ const radio=(routes)=>routes.map(({leaders,broadcast})=>({leaders,broadcast}));
+ const baseline=radio(await Promise.all([a,b,c].map(route)));
+ await rail(b,qa.id).click({button:'right'});
+ assert.equal(await b.page.locator('[data-voice-menu=link]').count(),0);
+ await b.page.keyboard.press('Escape');
+
+ await rail(c,qc.id).click({button:'right'});
+ await c.page.locator('[data-voice-menu=link]').click();
+ await c.page.locator('#dialog-form [name=squad]').selectOption(qa.id);
+ await c.page.locator('#dialog-form [type=submit]').click();
+ await c.page.locator('#modal').waitFor({state:'hidden'});
+ const shared=async()=>{
+  const rooms=await Promise.all([a,b,c].map(route));
+  return rooms.every(r=>r?.channel.voiceLinkId&&r.channel.room===rooms[0]?.channel.room);
+ };
+ await until(shared,'All three players move to the linked voice room');
+ const linked=await Promise.all([a,b,c].map(route));
+ assert.deepEqual(linked.map(r=>r.channel.squadId),[qa.id,qa.id,qc.id]);
+ assert.deepEqual(radio(linked),baseline);
+ const group=a.page.locator('[data-voice-link]');
+ assert.equal(await group.locator('.rail-voice-link-title').innerText(),'Team Linked');
+ assert.deepEqual((await group.locator('.rail-squad[data-id]').evaluateAll(rows=>rows.map(row=>row.dataset.id))).sort(),[qa.id,qc.id].sort());
+ await until(()=>group.locator('[data-rail-squad="'+qc.id+'"] .rail-person').count().then(n=>n===1),'Connected members still appear below their own squad');
+ await a.page.locator('[data-nav=mine]').click();
+ assert.match(await a.page.locator('.squad-voice-link-label').innerText(),/Associée à CHARLIE/);
+ assert.match(await a.page.locator('[data-action=squadVoiceLink]').innerText(),/Dissocier les vocaux/);
+ await a.page.screenshot({path:path.join(dir,'linked-squads.png')});
+
+ await rail(b,qc.id).click();
+ await until(shared,'Clicking the partner row keeps access to the shared vocal');
+ assert.equal((await route(b)).sid,linked[1].sid);
+ await start(b,'primary');await hears(c,'primary',b.id);await stop(b);
+ await start(c,'primary');await hears(b,'primary',c.id);await stop(c);
+
+ await action(c,{type:'briefingJoin',operationId:one.id,squadId:qc.id});
+ await until(async()=>{const routes=await Promise.all([a,b,c].map(route));return routes[2]?.channel.operationId===one.id&&routes[0]?.channel.squadId===qa.id&&!routes[0]?.channel.voiceLinkId;},'The other squad returns to its own vocal during the briefing');
+ assert.equal(await group.locator('.rail-voice-link-title').innerText(),'Team Linked · En pause (briefing)');
+ await action(c,{type:'briefingLeave',operationId:one.id,squadId:qc.id});
+ await until(shared,'Returning from the briefing resumes the shared voice');
+
+ await rail(c,qc.id).click({button:'right'});
+ await c.page.locator('[data-voice-menu=unlink]').click();
+ await until(async()=>{
+  const [alpha,member,charlie]=await Promise.all([a,b,c].map(route));
+  return alpha&&member&&charlie&&!alpha.channel.voiceLinkId&&!charlie.channel.voiceLinkId&&alpha.channel.room===member.channel.room&&alpha.channel.room!==charlie.channel.room;
+ },'Unlinking restores both squads without manual reconnection');
+ assert.deepEqual(radio(await Promise.all([a,b,c].map(route))),baseline);
+ assert.equal(await group.count(),0);
+ await start(c,'primary');await silence(b,'primary',c.id);await stop(c);
+ await start(c,'leaders');await hears(a,'leaders',c.id);await stop(c);
+ console.log('LINKED VOICE PASS: two-way audio, grouped rail, briefing pause, unlink and unchanged leaders / operation sessions.');
+}
 try{
  const rtc=new RoomServiceClient('http://127.0.0.1:19906',key,secret);await until(async()=>{try{await rtc.listRooms();return true;}catch{return false;}},'LiveKit ready');api=await startApi({dataDir:path.join(dir,'server'),port:0,bind:'127.0.0.1',joinCode:'HEXAGONE',apiKey:key,apiSecret:secret,livekitUrl:'http://127.0.0.1:19906',publicVoiceUrl:'ws://127.0.0.1:19906'});
  const a=await client('OperationAlpha'),b=await client('OperationBravo'),c=await client('OperationCharlie');for(const client of [a,b,c])client.id=(await client.page.evaluate(()=>window.desktop.load())).state.currentUserId;
@@ -29,6 +92,7 @@ try{
  await start(c,'leaders');await hears(a,'leaders',c.id);await silence(b,'leaders',c.id);await until(()=>overlay.locator('.overlay-group-heading').allTextContents().then(names=>names.includes('CHARLIE')),'Foreign squad heading');assert.equal(await overlay.locator('#channel').textContent(),'ALPHA');assert.equal(await overlay.locator('.speaker[data-group-id=primary]').count(),2);assert.equal(await overlay.locator('.speaker.is-speaking .speaker-name').textContent(),'OperationCharlie');await overlay.screenshot({path:path.join(dir,'foreign-leader.png'),omitBackground:true});await stop(c);await until(()=>overlay.locator('.overlay-group-heading').count().then(n=>n===0),'Foreign group removed after speech');assert.equal(await overlay.locator('.speaker').count(),2);
  await a.page.locator('[data-nav=command]').click();assert.deepEqual((await a.page.locator('.radio-network-row strong').allTextContents()).map(text=>text.trim()),['Push To Talk','Leaders','Opération']);await a.page.locator('[data-nav=settings]').click();await a.page.locator('[data-action=settingsTab][data-tab=voice]').click();const text=await a.page.locator('.settings-body').textContent();for(const removed of ['Le test te permet','Krisp n’est pas inclus','Fond transparent, clics','Le test caméra reste local','Chaque partage te demande'])assert.ok(!text.includes(removed),removed);await a.page.screenshot({path:path.join(dir,'voice-settings.png')});await a.page.locator('[data-action=settingsTab][data-tab=network]').click();await a.page.locator('[data-action=invitation]').click();assert.equal(await a.page.locator('#modal input').inputValue(),'HEXAGONE');await a.page.locator('#modal [data-action=dismiss]').first().click();
  await action(c,{type:'operationLeave',operationId:two.id,squadId:qc.id});await action(c,{type:'operationJoin',operationId:one.id,squadId:qc.id});await until(async()=>{const rooms=[];for(const client of [a,b,c])rooms.push(await client.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs'),r=voice.rooms.get('broadcast');return !voice.connecting&&!voice.networkDown&&r?.track&&r.room.state==='connected'?r.channel.room:null;}));return rooms.every(r=>r&&r===rooms[0]);},'Joined operation has a common radio room');await start(c,'broadcast');await hears(a,'broadcast',c.id);await hears(b,'broadcast',c.id);await stop(c);await start(b,'broadcast');await hears(c,'broadcast',b.id);await stop(b);
+ await testLinkedVoice({a,b,c,qa,qc,one});
  await action(c,{type:'operationLeave',operationId:one.id,squadId:qc.id});await until(()=>c.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return !voice.rooms.has('broadcast')&&voice.enabled;}),'No operation removes only operation radio');await c.page.locator('[data-nav=command]').click();assert.equal(await c.page.locator('[data-ptt=broadcast]').isDisabled(),true);await start(c,'broadcast');assert.notEqual(await c.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return voice.transmitting;}),'broadcast');await stop(c);
  for(const client of [a,b,c])assert.equal(await client.page.evaluate(async()=>{const {voice}=await import('./src/app.mjs');return voice.primaryRoom.state;}),'connected');await testBriefingRail({a,b,c,qa,qc,one,action,until,dir});await testSquadTools({a,b,c,qa,qc,one,two,action,until,dir});assert.deepEqual(errors,[]);console.log('OPERATION VOICE + SQUAD TOOLS PASS: 3 local clients / 2 operations; ordinary member transmits within operation only; foreign leader grouped by actual squad; join and leave change radio without losing primary voice; labels, concise settings and HEXAGONE invitation. '+dir);
 }finally{for(const app of apps.reverse())await app.close().catch(()=>{});if(api)await api.close();engine.kill();}

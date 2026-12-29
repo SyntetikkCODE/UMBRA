@@ -43,3 +43,10 @@
 .voice-sidebar .voice-controls{margin-top:5px}
 .voice-sidebar .voice-controls .btn{min-height:28px;border-radius:4px}
 .voice-sidebar .own-share-strip{margin:5px 0 0;padding:5px 2px 1px;border-bottom:0}
+.rail-voice-link{margin:3px 4px 5px 0;padding:2px 0 3px;border:1px solid #3c5378;border-left:2px solid #84adf4;border-radius:5px;background:#1a2535}
+.rail-voice-link.is-paused{border-color:#4b505b;background:#222429}
+.rail-voice-link-title{display:flex;align-items:center;gap:6px;padding:4px 7px;color:#b9d1ff;font-size:10px;font-weight:600;line-height:1.35}
+.rail-voice-link.is-paused .rail-voice-link-title{color:#c1c6d3}
+.rail-voice-link-title .icon,.squad-voice-link-label .icon{width:12px;height:12px;flex:none}
+.rail-voice-link .rail-squad{margin-right:2px;width:calc(100% - 2px)}
+.detail-title .squad-voice-link-label{display:flex;align-items:center;gap:6px;color:#b9d1ff}

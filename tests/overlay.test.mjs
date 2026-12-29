@@ -32,4 +32,8 @@ test('A foreign leader is grouped under their actual voice channel, keeping the 
  const primary={state:'connected',remoteParticipants:new Map([['peer',{}]])},leaders={state:'connected',remoteParticipants:new Map([['foreign',{}]])},voice={enabled:true,rooms:new Map([['primary',{room:primary,channel:{label:'FOB'}}],['leaders',{room:leaders}]]),speaking:false},state={currentUserId:'self',players:[{id:'self',name:'Self'},{id:'peer',name:'Peer'},{id:'foreign',name:'Foreign'}],squads:[{id:'inf',name:'INFANTRY',slots:[{playerId:'foreign'}]}]},activity=new Map([['foreign',{channel:'leaders',speaking:true}]]),presence=[{id:'foreign',channels:[{kind:'primary',room:'brief-room',label:'Briefing · TEST'}]}];
  const payload=voiceOverlayState(voice,state,activity,new Map(),true,presence);assert.equal(payload.speakers.length,3);const p=payload.speakers.find(p=>p.id==='foreign');assert.equal(p.groupId,'brief-room');assert.equal(p.groupLabel,'Briefing · TEST');assert.equal(p.speaking,true);assert.ok(payload.speakers.filter(p=>p.id!=='foreign').every(p=>!p.groupId||p.groupId==='primary'));
  assert.equal(voiceOverlayState(voice,state,new Map(),new Map(),true,presence).speakers.length,2);
+ presence[0].channels[0]={kind:'primary',room:'shared-room',label:'INFANTRY + RECON',squadId:'inf',voiceLinkId:'shared'};
+ const linkedSpeaker=voiceOverlayState(voice,state,activity,new Map(),true,presence).speakers.find(p=>p.id==='foreign');
+ assert.equal(linkedSpeaker.groupId,'inf');
+ assert.equal(linkedSpeaker.groupLabel,'INFANTRY');
 });

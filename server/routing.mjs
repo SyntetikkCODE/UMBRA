@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {membership,belongsToSquad,operationForSquad,leaderAccess} from '../src/model.mjs';
+import {membership,belongsToSquad,operationForSquad,leaderAccess,operationVoiceLink,voiceLinkInBriefing,linkedVoiceRoomBase} from '../src/model.mjs';
 export function voiceChannels(state,userId,{visitSquadId=null,visitLobby=false,forcedDestinations=new Map(),primaryEpochs=new Map(),namespace='hex',epoch='',roomAccess=null,radioTargets=[]}={}) {
  const player=state.players.find(p=>p.id===userId);if(!player)throw new Error('Compte introuvable.');
  const admins=state.players.filter(p=>p.admin).map(p=>p.id);
@@ -11,7 +11,13 @@ export function voiceChannels(state,userId,{visitSquadId=null,visitLobby=false,f
  const forced=forcedDestinations.get(userId);if(forced)q=forced==='lobby'?null:state.squads.find(s=>s.id===forced)||q;
  let primary;
  const op=q&&operationForSquad(state,q.id),brief=op?.briefingSquadIds.includes(q.id)&&op.phase!=='Terminée';
+ const link=op&&op.phase!=='Terminée'&&operationVoiceLink(op,q.id);
  if(brief){const ids=state.squads.filter(s=>op.briefingSquadIds.includes(s.id)).flatMap(s=>s.slots.filter(t=>t.playerId).map(t=>t.playerId));primary=make('primary','brief-'+op.id,'Briefing · '+op.name,[...ids,...admins]);}
+ else if(link&&!voiceLinkInBriefing(op,link)){
+  const squads=link.squadIds.map(id=>state.squads.find(s=>s.id===id));
+  const ids=squads.flatMap(s=>s.slots.flatMap(slot=>slot.playerId?[slot.playerId]:[]));
+  primary={...make('primary',linkedVoiceRoomBase(link.id),squads.map(s=>s.name).join(' + '),[...ids,...admins]),voiceLinkId:link.id};
+ }
  else if(q)primary=make('primary','squad-'+q.id,q.name,[...q.slots.filter(t=>t.playerId).map(t=>t.playerId),...admins]);
  else primary=make('primary','lobby','Accueil',state.players.map(p=>p.id));
  primary.squadId=q?.id||null;primary.operationId=brief?op.id:null;

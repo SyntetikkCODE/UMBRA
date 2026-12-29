@@ -1,6 +1,6 @@
 import {DashboardSquads} from './dashboard-squads.mjs';
 import {DiscordIntegration} from './discord-integration.mjs';
-import {membership,belongsToSquad} from '../src/model.mjs';
+import {membership,belongsToSquad,linkedVoiceRoomBase} from '../src/model.mjs';
 import http from 'node:http';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -38,7 +38,21 @@ export async function startApi(config) {
   return (await result.json()).eligible===true;
  }:undefined)});
  const activeSquads=()=>new Set(liveUsers.flatMap(p=>p.channels.filter(c=>c.kind==='primary'&&c.squadId).map(c=>c.squadId)));
- async function confirmedBotSquads(){if(typeof config.discordActiveSquads==='function')return config.discordActiveSquads();const active=new Set();for(const room of await rtc.listRooms()){if(!room.name.startsWith(namespace+'-'))continue;const participants=await rtc.listParticipants(room.name);if(!participants.length)continue;for(const q of accounts.db.state?.squads||[])if(room.name.startsWith(namespace+'-squad-'+q.id+'-'))active.add(q.id);for(const o of accounts.db.state?.operations||[])if(room.name.startsWith(namespace+'-brief-'+o.id+'-'))for(const id of o.briefingSquadIds)active.add(id);}return active;}
+ async function confirmedBotSquads(){
+  if(typeof config.discordActiveSquads==='function')return config.discordActiveSquads();
+  const active=new Set();
+  for(const room of await rtc.listRooms()){
+   if(!room.name.startsWith(namespace+'-'))continue;
+   const participants=await rtc.listParticipants(room.name);
+   if(!participants.length)continue;
+   for(const q of accounts.db.state?.squads||[])if(room.name.startsWith(namespace+'-squad-'+q.id+'-'))active.add(q.id);
+   for(const operation of accounts.db.state?.operations||[]){
+    if(room.name.startsWith(namespace+'-brief-'+operation.id+'-'))for(const id of operation.briefingSquadIds)active.add(id);
+    for(const link of operation.voiceLinks||[])if(room.name.startsWith(namespace+'-'+linkedVoiceRoomBase(link.id)+'-'))for(const id of link.squadIds)active.add(id);
+   }
+  }
+  return active;
+ }
  const allowed=id=>{const state=accounts.db.state,visit=visits.get(id);return forced.plan(state,id,{visitLobby:visit==='lobby',visitSquadId:(state.players.find(p=>p.id===id)?.admin||belongsToSquad(state,visit,id))&&state.squads.some(q=>q.id===visit)?visit:null,namespace,epoch,roomAccess,radioTargets:radioTargets.get(id)||[]});};
  const voiceMoved=()=>broadcast({type:'voiceMove'});
  const online=()=>[...sockets].filter(([,set])=>[...set].some(ws=>ws.readyState===1)).map(([id])=>id);
@@ -74,7 +88,7 @@ export async function startApi(config) {
    const rooms=(await rtc.listRooms()).filter(r=>r.numParticipants!==0&&wanted.has(r.name));
    const present=new Map(await Promise.all(rooms.map(async r=>[r.name,new Set((await rtc.listParticipants(r.name)).map(p=>p.identity))])));
    if(state!==accounts.db.state||routeVersion!==routingRevision)return;
-   const next=plans.map(([id,channels])=>({id,channels:channels.filter(c=>present.get(c.room)?.has(id)).map(({kind,room,label,squadId,operationId})=>({kind,room,label,squadId,operationId}))})).filter(p=>p.channels.length);
+   const next=plans.map(([id,channels])=>({id,channels:channels.filter(c=>present.get(c.room)?.has(id)).map(({kind,room,label,squadId,operationId,voiceLinkId})=>({kind,room,label,squadId,operationId,voiceLinkId}))})).filter(p=>p.channels.length);
    if(JSON.stringify(next)!==JSON.stringify(liveUsers)){liveUsers=next;notify('presence');}
    const occupied=new Set(next.flatMap(p=>p.channels.filter(c=>c.kind==='primary'&&c.operationId).map(c=>c.operationId)));
    const expired=briefingCleanup.observe(state,occupied);
@@ -121,7 +135,7 @@ export async function startApi(config) {
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
    const route=new URL(req.url,'http://localhost').pathname;
-    if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'1.0.0',voiceRevision:2,discordEnabled,needsRegistration:accounts.status().needsRegistration});
+    if(req.method==='GET'&&route==='/health')return reply(200,{name:'HEXAGONE',version:'1.1.0',voiceRevision:2,discordEnabled,needsRegistration:accounts.status().needsRegistration});
    if(req.method==='POST'&&route==='/chat/upload'){
     const id=identify(req),params=new URL(req.url,'http://localhost').searchParams,channelId=params.get('channelId');
     const c=chat.channel(accounts.session(id).state,id,channelId);if(!c.canWrite)throw new Error('Salon en lecture seule.');

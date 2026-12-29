@@ -6,9 +6,12 @@ const create=(s,name,formation='temporary')=>s.accounts.action({type:'create',na
 test('Daily reset deletes all previous squads including former fixed squads, preserves current-evening squads and archives removed state',async t=>{
  const s=await setup(t);await create(s,'FIXE','fixed');await create(s,'MANUELLE');await create(s,'BOT HIER');await create(s,'BOT AUJOURD’HUI');const [fixed,manual,old,today]=s.accounts.db.state.squads;await s.accounts.action({type:'assign',squadId:fixed.id,slotId:fixed.slots[0].id,playerId:s.id},s.id);await s.accounts.action({type:'operationCreate',name:'ANCIENNE OP',kind:'Match',server:'',description:'',startsAt:'',squadIds:[manual.id,old.id,fixed.id]},s.id);
  s.accounts.db.discordIntegration={version:1,links:[],codes:[],nights:{'2026-12-12':{squadIds:[old.id],fingerprints:{}},[day]:{squadIds:[today.id],fingerprints:{}}}};await s.accounts.commit(s.accounts.db);
+ const operationId=s.accounts.db.state.operations[0].id;
+ await s.accounts.action({type:'linkSquadVoice',squadId:manual.id,targetSquadId:old.id,operationId},s.id);
  s.accounts.db.state.squads[0].formation='fixed';await s.accounts.commit(s.accounts.db);
  const accounts=new Accounts(s.dir);await accounts.open();s.accounts=accounts;
  const before=structuredClone(accounts.db),api=new DiscordIntegration(accounts,{now:()=>clock}),result=await api.resetDay({day});assert.equal(result.removed,3);assert.deepEqual(accounts.db.state.squads.map(q=>q.id),[today.id]);assert.deepEqual(accounts.db.state.operations[0].squadIds,[]);assert.deepEqual(s.accounts.db.accounts,before.accounts);assert.deepEqual(s.accounts.db.state.players,before.state.players);assert.equal(s.accounts.db.discordIntegration.dailyResets[day].squads.length,3);
+ assert.equal(accounts.db.state.operations[0].voiceLinks,undefined);
  await create(s,'APRÈS LE MESSAGE');const after=structuredClone(s.accounts.db);assert.equal((await api.resetDay({day})).changed,false);assert.deepEqual(s.accounts.db,after);const reopened=new Accounts(s.dir);await reopened.open();assert.equal((await new DiscordIntegration(reopened,{now:()=>clock}).resetDay({day})).changed,false);
 });
 test('Daily reset archives a past bot operation even if its squads are gone, and preserves staff and current operations',async t=>{

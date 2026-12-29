@@ -43,7 +43,7 @@ import {mediaIcons} from './media-icons.mjs';
 import {releaseNotesHtml} from './release-notes.mjs';
 import {StartupNotices} from './startup-notices.mjs';
 import {SCREEN_QUALITIES} from './screen-quality.mjs';
-import { deputyIds, isDeputy, reduce, membership, belongsToSquad, canManage, canBrief, leaderAccess, validateState, uid, TYPES, MOODS, OPERATION_TYPES, OPERATION_PHASES, operationForSquad, canManageOperation } from './model.mjs';
+import { deputyIds, isDeputy, reduce, membership, belongsToSquad, canManage, canBrief, leaderAccess, validateState, uid, TYPES, MOODS, OPERATION_TYPES, OPERATION_PHASES, operationForSquad, canManageOperation, canLinkSquadVoice, operationVoiceLink, voiceLinkInBriefing } from './model.mjs';
 migratePreferences(localStorage);
 const $ = s => document.querySelector(s);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -90,7 +90,7 @@ const playerMenu=new PlayerMenu({player:id=>state?.players.find(p=>p.id===id),se
 const messageMenu=new MessageMenu({message:id=>channelsView.messages.find(m=>m.id===id),admin:()=>!!state&&me().admin,canWrite:()=>!!channelsView.channels.find(c=>c.id===channelsView.selected)?.canWrite&&!channelsView.sending,beforeOpen:()=>{voiceMenu.close();channelMenu.close();playerMenu.close();},reply:id=>channelsView.replyTo(id),react:id=>reactionDialog(id),copy:async id=>{const m=channelsView.messages.find(m=>m.id===id);if(m){await window.desktop.copyText(m.text);toast('Texte copié.');}},pin:id=>channelsView.pin(id),delete:id=>deleteMessage(id),error:e=>toast(friendlyError(e),true)});
 const groupPreferences=new GroupPreferences(()=>serverAddress+'|'+state?.currentUserId);
 const voiceOrder=new VoiceOrder(()=>serverAddress+'|'+state?.currentUserId);
-const voiceMenu=new VoiceMenu({squad:id=>state?.squads.find(q=>q.id===id),canEdit:q=>canManage(state,q),canAssign:q=>me().admin&&(operationForSquad(state,q.id)||state.operations.some(o=>o.phase!=='Terminée')),assign:id=>squadOperationForm(squad(id)),beforeOpen:()=>{channelMenu.close();playerMenu.close();messageMenu.close();},open:id=>{selected=id;roomMode='voice';nav('detail');},edit:id=>{const q=squad(id);if(q&&canManage(state,q))squadForm(q);},error:e=>toast(friendlyError(e),true)});
+const voiceMenu=new VoiceMenu({squad:id=>state?.squads.find(q=>q.id===id),canEdit:q=>canManage(state,q),canAssign:q=>me().admin&&(operationForSquad(state,q.id)||state.operations.some(o=>o.phase!=='Terminée')),assign:id=>squadOperationForm(squad(id)),voiceLinkAction,link:linkSquadVoiceForm,unlink:unlinkSquadVoice,beforeOpen:()=>{channelMenu.close();playerMenu.close();messageMenu.close();},open:id=>{selected=id;roomMode='voice';nav('detail');},edit:id=>{const q=squad(id);if(q&&canManage(state,q))squadForm(q);},error:e=>toast(friendlyError(e),true)});
 new SquadDrag({admin:()=>!!state&&me().admin,group:id=>operationForSquad(state,id)?.id||null,reorderGroup:id=>channelGroup(state,{scope:'squad',squadId:id}),reorder:(id,target,after)=>{const top=$('#channel-rail')?.scrollTop||0;const rail=$('#channel-rail');animateReorder(rail,()=>{voiceOrder.move(state.squads,id,target,after);refreshChannelsUI();if(rail)rail.scrollTop=top;});},assign:assignSquadOperation,hasVacancy:id=>squad(id)?.slots.some(slot=>!slot.playerId),transfer:dropSquadPlayer,error:e=>toast(friendlyError(e),true)});
 new ChannelDrag({group:id=>channelGroup(state,channelsView.channels.find(c=>c.id===id)),pinned:id=>channelMenu.isPinned(id),reorder:(id,target,after)=>{const rail=$('#channel-rail'),top=rail?.scrollTop||0;animateReorder(rail,()=>{channelMenu.move(id,target,after);if(rail)rail.scrollTop=top;});},error:e=>toast(friendlyError(e),true)});
 let membersQuery='';
@@ -205,13 +205,30 @@ function updateMembersPanel(){
 document.addEventListener('toggle',event=>{const group=event.target;if(!group.matches?.('[data-member-grade]')||!state)return;membersPreferences.collapse(group.dataset.memberGrade,!group.open);},true);
 
 function experimentPanel(){return `<section class="panel"><div class="panel-heading">Interface des salons · essai</div><div class="panel-body"><label class="check"><input id="channel-experiment" type="checkbox" ${channelExperiment?'checked':''}>Activer la présentation des salons</label><p class="settings-note">Les escouades et salons se placent sur le côté quand tu rejoins une squad. Désactive cette option pour retrouver le tableau classique. Les messages et les escouades sont conservés.</p></div></section>`;}
+function squadVoiceTarget(id){
+ const own=mySquad(),operation=operationForSquad(state,id),link=operationVoiceLink(operation,id);
+ if(link&&link.squadIds.includes(own?.id)&&!voiceLinkInBriefing(operation,link))return own.id;
+ return me().admin||own?.id===id?id:null;
+}
+function railSquads(squads,operation,row){
+ const seen=new Set();
+ return squads.map(q=>{
+  const link=operationVoiceLink(operation,q.id);
+  if(!link)return row(q);
+  if(seen.has(link.id))return '';
+  seen.add(link.id);
+  const linked=squads.filter(other=>link.squadIds.includes(other.id)),paused=voiceLinkInBriefing(operation,link);
+  return `<div class="rail-voice-link ${paused?'is-paused':''}" data-dom-key="voice-link:${escape(link.id)}" data-voice-link="${escape(link.id)}" role="group" aria-label="${escape(linked.map(other=>other.name).join(' + '))}">
+   <div class="rail-voice-link-title">${icon('link')}Team Linked${paused?' · En pause (briefing)':''}</div>${linked.map(row).join('')}</div>`;
+ }).join('');
+}
 function channelRail(){
- const mine=mySquad(),current=voice.rooms.get('primary')?.channel,ordered=voiceOrder.ordered(state.squads),texts=channelMenu.ordered(channelsView.channels.filter(c=>!c.id.startsWith('squad:')));
- const row=q=>`<button class="rail-squad ${selected===q.id&&page==='detail'?'active':''}" style="--squad-color:${squadAppearance(q).color}" draggable="true" data-action="voiceChannel" data-id="${escape(q.id)}" data-scroll-anchor="voice:${escape(q.id)}" title="${me().admin||belongsToSquad(state,q.id)?operationForSquad(state,q.id)?.briefingSquadIds.includes(q.id)?'Rejoindre le briefing':'Rejoindre le vocal':'Voir cette escouade'}">${squadIcon(squadAppearance(q).icon)}<span>${escape(q.name)}</span>${belongsToSquad(state,q.id)?'<small class="rail-own">TOI</small>':''}<small class="rail-count">${q.slots.filter(t=>t.playerId).length}/${q.slots.length}</small>${voice.enabled&&!current?.operationId&&current?.squadId===q.id?'<i class="rail-status" aria-label="Vocal connecté"></i>':''}</button><div class="rail-people" data-rail-squad="${escape(q.id)}">${railVoicePeople(q.id)}</div>`;
+ const current=voice.rooms.get('primary')?.channel,ordered=voiceOrder.ordered(state.squads),texts=channelMenu.ordered(channelsView.channels.filter(c=>!c.id.startsWith('squad:')));
+ const row=q=>`<button class="rail-squad ${selected===q.id&&page==='detail'?'active':''}" style="--squad-color:${squadAppearance(q).color}" draggable="true" data-action="voiceChannel" data-id="${escape(q.id)}" data-scroll-anchor="voice:${escape(q.id)}" title="${squadVoiceTarget(q.id)?operationForSquad(state,q.id)?.briefingSquadIds.includes(q.id)?'Rejoindre le briefing':'Rejoindre le vocal':'Voir cette escouade'}">${squadIcon(squadAppearance(q).icon)}<span>${escape(q.name)}</span>${belongsToSquad(state,q.id)?'<small class="rail-own">TOI</small>':''}<small class="rail-count">${q.slots.filter(t=>t.playerId).length}/${q.slots.length}</small>${voice.enabled&&!current?.operationId&&current?.squadId===q.id?'<i class="rail-status" aria-label="Vocal connecté"></i>':''}</button><div class="rail-people" data-rail-squad="${escape(q.id)}">${railVoicePeople(q.id)}</div>`;
  const groups=squadGroups(state,ordered).map(g=>{
   const channels=texts.filter(c=>channelGroup(state,c)===g.id),access=g.operation&&briefingAccess(state,g.operation),collapsed=groupPreferences.collapsed('rail',g.id),id='rail-group-'+g.id.replace(':','-');
   const mentions=channels.reduce((n,c)=>n+(channelsView.mentions.get(c.id)||0),0),unread=channels.some(c=>(channelsView.unread.get(c.id)||0)>0);
-  return `<section class="rail-category ${g.operation?'rail-operation':'rail-'+g.id}" data-dom-key="rail-category:${escape(g.id)}" data-rail-group="${escape(g.id)}"><button class="rail-category-heading" data-action="toggleSquadGroup" data-surface="rail" data-group="${escape(g.id)}" aria-expanded="${!collapsed}" aria-controls="${escape(id)}">${icon('chevron')}<span>${escape(g.label)}</span><small>${g.squads.length}</small>${mentions?'<i class="category-mention" aria-label="Mentions en attente">'+mentions+'</i>':unread?'<i class="category-unread" aria-label="Messages non lus"></i>':''}</button><div id="${escape(id)}" ${collapsed?'hidden':''}>${channels.length&&(g.squads.length||access?.visible)?'<div class="rail-kind-label">Vocaux</div>':''}${access?.visible?briefingRail(g.operation,access):''}${g.squads.map(row).join('')}${channels.length?'<div class="rail-kind-label">Textuels</div>'+channels.map(railText).join(''):''}${!g.squads.length?'<span class="rail-category-empty">Aucune squad</span>':''}</div></section>`;
+  return `<section class="rail-category ${g.operation?'rail-operation':'rail-'+g.id}" data-dom-key="rail-category:${escape(g.id)}" data-rail-group="${escape(g.id)}"><button class="rail-category-heading" data-action="toggleSquadGroup" data-surface="rail" data-group="${escape(g.id)}" aria-expanded="${!collapsed}" aria-controls="${escape(id)}">${icon('chevron')}<span>${escape(g.label)}</span><small>${g.squads.length}</small>${mentions?'<i class="category-mention" aria-label="Mentions en attente">'+mentions+'</i>':unread?'<i class="category-unread" aria-label="Messages non lus"></i>':''}</button><div id="${escape(id)}" ${collapsed?'hidden':''}>${channels.length&&(g.squads.length||access?.visible)?'<div class="rail-kind-label">Vocaux</div>':''}${access?.visible?briefingRail(g.operation,access):''}${railSquads(g.squads,g.operation,row)}${channels.length?'<div class="rail-kind-label">Textuels</div>'+channels.map(railText).join(''):''}${!g.squads.length?'<span class="rail-category-empty">Aucune squad</span>':''}</div></section>`;
  }).join('');
  return `${groups}<div class="channel-section-title">Commun</div><button class="rail-squad" data-action="voiceLobby" data-scroll-anchor="voice:lobby" title="Rejoindre l’accueil vocal">${icon('headset')}<span>Accueil vocal</span></button><div class="rail-people" data-rail-squad="lobby">${railVoicePeople('lobby')}</div><div class="channel-section-title rail-section-heading"><button data-action="toggleTextRail" aria-expanded="${!textRailCollapsed}" aria-controls="rail-text-channels"><span aria-hidden="true">${textRailCollapsed?'▸':'▾'}</span> Salons textuels</button> ${me().admin?`<button data-chat-create aria-label="Créer un salon textuel" title="Créer un salon">${icon('plus')}</button>`:''}</div><div id="rail-text-channels" ${textRailCollapsed?'hidden':''}>${texts.filter(c=>channelGroup(state,c)==='team').map(railText).join('')}</div>`;
 }
@@ -322,6 +339,8 @@ function detail(q){
  const manage=canManage(state,q),own=belongsToSquad(state,q.id),appearance=squadAppearance(q),admin=me().admin;
  const members=q.slots.filter(t=>t.playerId),vacancies=q.slots.filter(t=>!t.playerId);
  const op=operationForSquad(state,q.id),id=escape(q.id),attrs=`data-id="${id}"`;
+ const linked=operationVoiceLink(op,q.id),partner=linked&&squad(linked.squadIds.find(memberId=>memberId!==q.id));
+ const linkAction=voiceLinkAction(q);
  const canTransfer=admin&&state.squads.some(other=>other.id!==q.id&&other.slots.some(t=>!t.playerId));
  const memberRow=t=>{
   const playerId=escape(t.playerId),leader=t.playerId===q.leaderId,deputy=isDeputy(q,t.playerId);
@@ -342,9 +361,11 @@ function detail(q){
  return `<section class="page squad-detail">
   <nav class="squad-detail-nav" aria-label="Retour">${button('← Escouades','operations','','ghost')}</nav>
   <div class="detail-hero" style="--squad-color:${appearance.color}"><div class="squad-emblem">${squadIcon(appearance.icon)}</div>
-   <div class="detail-title"><h1>${escape(q.name)}</h1><p>${escape(q.type)} · ${members.length}/${q.slots.length}${op?' · '+escape(op.name):''}</p></div>
+   <div class="detail-title"><h1>${escape(q.name)}</h1><p>${escape(q.type)} · ${members.length}/${q.slots.length}${op?' · '+escape(op.name):''}</p>
+   ${partner?`<p class="squad-voice-link-label">${icon('link')} Associée à ${escape(partner.name)}${voiceLinkInBriefing(op,linked)?' · Liaison en pause':''}</p>`:''}</div>
    <div class="heading-actions">
     ${shared&&own?squadVoiceButton(q):shared&&admin?button(icon('headset')+'Visiter le vocal','voiceVisit',attrs,'ghost'):''}
+    ${linkAction?button(icon('link')+(linkAction==='unlink'?'Dissocier les vocaux':'Associer le vocal'),'squadVoiceLink',attrs,'ghost'):''}
     ${manage?button(icon('edit')+'Modifier','edit',attrs):''}</div>
   </div>
   <div class="panel">
@@ -418,6 +439,30 @@ function showDialog(title,body,submitLabel,onSubmit){
  modal.showModal();
 }
 function confirmDialog(title,text,label,fn){showDialog(title,`<p class="dialog-description">${escape(text)}</p>`,label,fn);}
+function availableVoicePartners(q,operation){
+ return state.squads.filter(other=>other.id!==q.id&&operation.squadIds.includes(other.id)&&!operationVoiceLink(operation,other.id))
+  .sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));
+}
+function voiceLinkAction(q){
+ if(!shared||!canLinkSquadVoice(state,q))return null;
+ const operation=operationForSquad(state,q.id);
+ if(!operation||operation.phase==='Terminée')return null;
+ if(operationVoiceLink(operation,q.id))return 'unlink';
+ return availableVoicePartners(q,operation).length?'link':null;
+}
+function linkSquadVoiceForm(id){
+ const q=squad(id);
+ if(voiceLinkAction(q)!=='link')throw new Error('Aucun vocal disponible dans cette opération.');
+ const operation=operationForSquad(state,id),targets=availableVoicePartners(q,operation);
+ const options=targets.map(target=>`<option value="${escape(target.id)}">${escape(target.name)}</option>`).join('');
+ showDialog('Associer le vocal de '+q.name,`<label class="field"><span>Escouade</span><select name="squad" required>${options}</select></label>`,'Associer les vocaux',data=>
+  dispatch({type:'linkSquadVoice',squadId:id,targetSquadId:data.get('squad'),operationId:operation.id},'Vocaux associés.'));
+}
+async function unlinkSquadVoice(id){
+ const q=squad(id),operation=operationForSquad(state,id),link=operationVoiceLink(operation,id);
+ if(voiceLinkAction(q)!=='unlink'||!link)throw new Error('Cette liaison n’est plus disponible.');
+ await dispatch({type:'unlinkSquadVoice',squadId:id,operationId:operation.id,linkId:link.id},'Vocaux dissociés.');
+}
 const formatSchedule = value => value ? new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(value+'Z'))+' · Paris' : 'Horaire à définir';
 function operationForm(o){
  const mine=mySquad(),eligible=state.squads.filter(q=>me().admin||q.leaderId===state.currentUserId);
@@ -657,7 +702,8 @@ document.addEventListener('click',async e=>{
   }
   if(action==='toggleSquadRoster'){if(expandedRosters.has(id))expandedRosters.delete(id);else expandedRosters.add(id);updateSquadResults();return;}
   if(action==='voiceBriefing'){const op=state.operations.find(o=>o.id===target.dataset.briefingOperation),access=briefingAccess(state,op);if(!access.allowed)throw new Error('Ce briefing est réservé aux escouades rassemblées et aux admins.');await connectVoiceTarget(access.visitSquadId);render();return;}
-  if(action==='voiceChannel'){if(!shared||!me().admin&&!belongsToSquad(state,id)){selected=id;roomMode='voice';nav('detail');return;}if(!squad(id))throw new Error('Escouade introuvable.');await connectVoiceTarget(id);render();return;}
+  if(action==='voiceChannel'){const voiceTarget=shared?squadVoiceTarget(id):null;if(!voiceTarget){selected=id;roomMode='voice';nav('detail');return;}if(!squad(id))throw new Error('Escouade introuvable.');await connectVoiceTarget(voiceTarget);render();return;}
+  if(action==='squadVoiceLink'){if(voiceLinkAction(squad(id))==='unlink')await unlinkSquadVoice(id);else linkSquadVoiceForm(id);return;}
   if(action==='detail'){selected=id;roomMode='voice';nav('detail');return;}
   if(action==='create'){squadForm();return;}
   if(action==='edit'){squadForm(squad(id));return;}

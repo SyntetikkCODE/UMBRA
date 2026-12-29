@@ -4,6 +4,12 @@ Historique reconstitué d’après les versions conservées. Les prototypes 0.1 
 
 [Application et téléchargement](https://hexagone.lotus-order.fr/) · [Historique sur le site](https://hexagone.lotus-order.fr/patchnotes/)
 
+## 1.1.0 — Team Linked (2026-12-29)
+
+- Deux squads d’une même opération peuvent partager leur vocal et se séparer à tout moment.
+- L’app retrouve sa taille et son écran au lancement.
+- Les mises à jour Windows conservent les raccourcis épinglés.
+
 ## 1.0.1 — Correctif de démarrage Windows (2026-12-28)
 
 - HEXAGONE démarre même si la récupération des anciens réglages échoue.

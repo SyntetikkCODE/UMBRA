@@ -39,8 +39,10 @@ app.on('second-instance', (_event,argv) => {
 const trusted = e => e.sender === win?.webContents && e.senderFrame?.url.startsWith('hex://app/');
 const guard = e => { if (!trusted(e)) throw new Error('Origine refusée'); };
 async function createWindow() {
-  const placement=require('./src/test-window.cjs').testWindowPlacement(screen);
-  win = new BrowserWindow({ width: 1540, height: 990, minWidth: 1120, minHeight: 740, ...(placement||{}), frame: false, backgroundColor: '#101010', show: false, title: 'HEXAGONE — Wardogs Companion', icon: path.join(__dirname, 'assets/hexagone.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  const testPlacement=require('./src/test-window.cjs').testWindowPlacement(screen);
+  const placement=require('./src/window-placement.cjs').createWindowPlacement(app.getPath('userData'),screen,testPlacement);
+  win = new BrowserWindow({ width: 1540, height: 990, minWidth: 1120, minHeight: 740, ...placement.options, frame: false, backgroundColor: '#101010', show: false, title: 'HEXAGONE — Wardogs Companion', icon: path.join(__dirname, 'assets/hexagone.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  placement.track(win);
   keepWindowRendering(win,{active:()=>voiceConnected});
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('hex://app/')) e.preventDefault(); });
@@ -54,7 +56,11 @@ async function createWindow() {
     // launch can retry without resetting preferences or blocking the updater.
     console.warn('Migration des anciens réglages reportée.',error.code||error.name);
   }
-  win.once('ready-to-show', () => placement?win.showInactive():win.show());
+  win.once('ready-to-show', () => {
+    if(placement.maximized)win.maximize();
+    if(testPlacement)win.showInactive();
+    else win.show();
+  });
   await win.loadURL('hex://app/index.html');
 }
 app.whenReady().then(async () => {

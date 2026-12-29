@@ -12,7 +12,7 @@ export function validateAudio(t){
  for(const key of ['noiseSuppression','echoCancellation','autoGainControl'])if(t[key]!==undefined&&typeof t[key]!=='boolean')throw new Error('Traitement audio invalide.');
  if(t.vadThresholdDb!==undefined&&(!Number.isFinite(t.vadThresholdDb)||t.vadThresholdDb< -65||t.vadThresholdDb> -20))throw new Error('Seuil de détection invalide (-65 à -20 dB).');
 }
-export const primaryDestination=c=>c?c.operationId?'brief:'+c.operationId:c.squadId?'squad:'+c.squadId:'lobby':null;
+export const primaryDestination=c=>c?c.operationId?'brief:'+c.operationId:c.voiceLinkId?'link:'+c.voiceLinkId:c.squadId?'squad:'+c.squadId:'lobby':null;
 export function playbackVolume(kind,settings,{deafened=false,leadersActive=false}={}){
  if(deafened)return 0;
  const s=audioSettings(settings),channel=kind==='primary'?s.squadVolume:s.leadersVolume;

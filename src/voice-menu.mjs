@@ -12,12 +12,15 @@ export class VoiceMenu{
   if(!q)return;
   this.options.beforeOpen();this.close();this.id=id;this.anchor=anchor;this.anchorRect=anchor?.getBoundingClientRect();
   const menu=document.createElement('div');
+  const voiceLinkAction=this.options.voiceLinkAction?.(q);
   menu.className='channel-context-menu voice-context-menu';
   menu.setAttribute('role','menu');menu.setAttribute('aria-label','Options de '+q.name);
   menu.innerHTML=`<div class="channel-menu-title">${escapeText(q.name)}</div>
    <button role="menuitem" data-voice-menu="open">Ouvrir l’escouade</button>
    <button role="menuitem" data-voice-menu="edit" ${this.options.canEdit(q)?'':'disabled'}>Modifier l’escouade</button>
-   ${this.options.canAssign?.(q)?'<button role="menuitem" data-voice-menu="assign">Changer d’opération</button>':''}`;
+   ${this.options.canAssign?.(q)?'<button role="menuitem" data-voice-menu="assign">Changer d’opération</button>':''}
+   ${voiceLinkAction==='link'?'<button role="menuitem" data-voice-menu="link">Associer le vocal…</button>':''}
+   ${voiceLinkAction==='unlink'?'<button role="menuitem" data-voice-menu="unlink">Dissocier les vocaux</button>':''}`;
   document.body.append(menu);this.element=menu;
   const rect=menu.getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(x,innerWidth-rect.width-8))+'px';

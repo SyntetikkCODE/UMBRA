@@ -3,6 +3,16 @@
 export const HISTORY_NOTE="Historique reconstitué d’après les versions conservées. Les prototypes 0.1 à 0.3.1 sont regroupés ; chaque note décrit la version à sa sortie.";
 export const RELEASE_NOTES=[
 {
+  "version": "1.1.0",
+  "title": "Team Linked",
+  "date": "2026-12-29",
+  "changes": [
+    "Deux squads d’une même opération peuvent partager leur vocal et se séparer à tout moment.",
+    "L’app retrouve sa taille et son écran au lancement.",
+    "Les mises à jour Windows conservent les raccourcis épinglés."
+  ]
+},
+{
   "version": "1.0.1",
   "title": "Correctif de démarrage Windows",
   "date": "2026-12-28",

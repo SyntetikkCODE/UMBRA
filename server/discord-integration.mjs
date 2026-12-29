@@ -1,6 +1,6 @@
 import {PREDEFINED_ROLES} from '../src/roles.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {reduce,validateState,operationForSquad,deputyIds} from '../src/model.mjs';
+import {reduce,validateState,operationForSquad,deputyIds,pruneOperationVoiceLinks} from '../src/model.mjs';
 import {validateDay,canSynchronize,parisClock,nightPhase} from '../discord-bot/schedule.mjs';
 import {validatePlan,APP_SQUAD_TYPES} from '../discord-bot/roster.mjs';
 const snowflake=id=>typeof id==='string'&&/^\d{16,22}$/.test(id);
@@ -44,7 +44,7 @@ export class DiscordIntegration{
   const operationLinks=state.operations.filter(o=>o.squadIds.some(id=>ids.has(id))).map(o=>({id:o.id,squadIds:[...o.squadIds],briefingSquadIds:[...o.briefingSquadIds]}));
   state.squads=state.squads.filter(q=>!ids.has(q.id));
   state.operations=state.operations.filter(o=>!pastOperationIds.has(o.id));
-  for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!ids.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!ids.has(id));}
+  for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!ids.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!ids.has(id));pruneOperationVoiceLinks(o);}
   const at=this.now().toISOString();data.dailyResets={...data.dailyResets,[day]:{at,squads:removed,operations,operationLinks}};db.discordIntegration=data;
   validateState(state);if(parisClock(this.now()).day!==day||!canSynchronize(day,this.now()))throw new Error('Le créneau du nettoyage quotidien est terminé.');await this.accounts.commit(db);return {changed:true,removed:removed.length,removedOperations:operations.length,at};
  });}
@@ -132,7 +132,7 @@ export class DiscordIntegration{
   const assignments=new Map(plan.assignments.map(a=>[a.slotId,a])),desired=plan.squads.map(q=>{const type=APP_SQUAD_TYPES[q.type],leader=plan.assignments.find(a=>a.squadId===q.id&&a.leader);return {id:q.id,name:q.name,formation:'temporary',type:type.kind,icon:type.icon,mood:'Tactique',leaderId:leader.playerId,deputyId:null,deputyIds:[],createdBy:leader.playerId,slots:q.slots.map(t=>({id:t.id,role:t.role,playerId:assignments.get(t.id)?.playerId||null}))};});
   for(const old of state.squads.filter(q=>replaced.has(q.id)&&activeSquadIds.has(q.id))){const next=desired.find(q=>q.id===old.id);if(!next||old.slots.some(t=>t.playerId&&!next.slots.some(n=>n.playerId===t.playerId)))throw new Error('Une squad concernée est en vocal. Le staff doit reprendre cette modification.');}
   state.squads=[...state.squads.filter(q=>!replaced.has(q.id)),...desired];const removed=new Set([...replaced].filter(id=>!desired.some(q=>q.id===id)));
-  for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!removed.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!removed.has(id));}
+  for(const o of state.operations){o.squadIds=o.squadIds.filter(id=>!removed.has(id));o.briefingSquadIds=o.briefingSquadIds.filter(id=>!removed.has(id));pruneOperationVoiceLinks(o);}
   validateState(state);const tracked=[...new Set([...(previous?.squadIds||[]).filter(id=>protectedIds.has(id)),...desired.map(q=>q.id)])];
   const squadTypes=new Map(plan.squads.map(q=>[q.id,q.type]));
   for(const id of tracked){

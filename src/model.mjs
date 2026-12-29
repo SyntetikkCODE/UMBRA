@@ -10,6 +10,15 @@ export const operationForSquad = (s,id) => (s.operations||[]).find(o=>o.squadIds
 export const canManageOperation = (s,o) => s.players.find(p=>p.id===s.currentUserId)?.admin || o.createdBy===s.currentUserId;
 export const deputyIds=q=>q?(Array.isArray(q.deputyIds)?q.deputyIds:q.deputyId?[q.deputyId]:[]):[];
 export const isDeputy=(q,id)=>deputyIds(q).includes(id);
+export const operationVoiceLink=(operation,squadId)=>operation?.voiceLinks?.find(link=>link.squadIds.includes(squadId));
+export const voiceLinkInBriefing=(operation,link)=>link.squadIds.some(id=>operation.briefingSquadIds.includes(id));
+export const linkedVoiceRoomBase=id=>'link-'+id;
+export function pruneOperationVoiceLinks(operation){
+  if(!operation.voiceLinks)return;
+  const links=operation.phase==='Terminée'?[]:operation.voiceLinks.filter(link=>link.squadIds.every(id=>operation.squadIds.includes(id)));
+  if(links.length)operation.voiceLinks=links;
+  else delete operation.voiceLinks;
+}
 export function setDeputies(q,ids){q.deputyIds=[...ids];q.deputyId=q.deputyIds[0]||null;}
 export const removeDeputy=(q,id)=>setDeputies(q,deputyIds(q).filter(value=>value!==id));
 function releasePlayer(squad,id){
@@ -66,13 +75,25 @@ export function validateState(s) {
   const t = s.settings;
   if(s.operations!==undefined){
     if(!Array.isArray(s.operations)||s.operations.length>50)fail('Liste des opérations invalide.');
-    const opIds=new Set(),enrolled=new Set();
+    const opIds=new Set(),enrolled=new Set(),linkIds=new Set();
     for(const o of s.operations){
       if(!str(o.id,80)||opIds.has(o.id)||!str(o.name,60)||typeof o.description!=='string'||o.description.length>1500||!OPERATION_TYPES.includes(o.type)||!OPERATION_PHASES.includes(o.phase)||typeof o.server!=='string'||o.server.length>120||typeof o.startsAt!=='string'||!ids.has(o.createdBy)||!Array.isArray(o.squadIds)||!Array.isArray(o.briefingSquadIds))fail('Opération invalide.');
       opIds.add(o.id);
       if(o.startsAt && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(o.startsAt)||!Number.isFinite(Date.parse(o.startsAt+'Z'))||new Date(o.startsAt+'Z').toISOString().slice(0,16)!==o.startsAt))fail('Horaire invalide.');
       for(const id of o.squadIds){if(!squadIds.has(id)||enrolled.has(id))fail('Une escouade ne peut rejoindre qu’une opération.');enrolled.add(id);}
       if(new Set(o.briefingSquadIds).size!==o.briefingSquadIds.length||o.briefingSquadIds.some(id=>!o.squadIds.includes(id))||o.phase==='Terminée'&&o.briefingSquadIds.length)fail('Composition du briefing invalide.');
+      if(o.voiceLinks!==undefined){
+        if(!Array.isArray(o.voiceLinks)||o.voiceLinks.length>Math.floor(o.squadIds.length/2)||o.phase==='Terminée'&&o.voiceLinks.length)fail('Liaisons vocales invalides.');
+        const linkedSquads=new Set();
+        for(const link of o.voiceLinks){
+          if(!link||typeof link.id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(link.id)||linkIds.has(link.id)||!Array.isArray(link.squadIds)||link.squadIds.length!==2)fail('Liaison vocale invalide.');
+          linkIds.add(link.id);
+          for(const id of link.squadIds){
+            if(!o.squadIds.includes(id)||linkedSquads.has(id))fail('Une escouade ne peut être liée qu’à une autre escouade de la même opération.');
+            linkedSquads.add(id);
+          }
+        }
+      }
     }
   }
   validateAudio(t);
@@ -82,6 +103,7 @@ export const membership = (s,id=s.currentUserId) => s.squads.find(q=>q.slots.som
 export const belongsToSquad = (s,squadId,id=s.currentUserId) => membership(s,id)?.id===squadId;
 export const canManage = (s,q) => s.players.find(p=>p.id===s.currentUserId)?.admin || q.leaderId===s.currentUserId || q.createdBy===s.currentUserId;
 export const canBrief = (s,q) => q&&(q.leaderId===s.currentUserId||isDeputy(q,s.currentUserId));
+export const canLinkSquadVoice=(s,q)=>!!q&&(canBrief(s,q)||s.players.some(p=>p.id===s.currentUserId&&p.admin));
 export const leaderAccess = (s,id=s.currentUserId) => s.players.find(p=>p.id===id)?.commander || s.squads.some(q=>q.leaderId===id || isDeputy(q,id));
 export function reduce(state, action) {
   const s = upgradeState(state), me = s.currentUserId;
@@ -167,6 +189,23 @@ export function reduce(state, action) {
       const target=action.operationId===null?null:s.operations.find(o=>o.id===action.operationId);if(action.operationId!==null&&!target)fail('Opération introuvable.');if(target?.phase==='Terminée')fail('Cette opération est terminée.');
       for(const o of s.operations){o.squadIds=o.squadIds.filter(id=>id!==q.id);o.briefingSquadIds=o.briefingSquadIds.filter(id=>id!==q.id);}if(target)target.squadIds.push(q.id);break;
     }
+    case 'linkSquadVoice':case 'unlinkSquadVoice': {
+      requireSquad();
+      if(!canLinkSquadVoice(s,q))fail('Action réservée au chef, aux adjoints ou à un admin.');
+      const operation=operationForSquad(s,q.id);
+      if(!operation||operation.phase==='Terminée'||operation.id!==action.operationId)fail('Cette escouade doit être dans une opération active.');
+      const existing=operationVoiceLink(operation,q.id);
+      if(action.type==='unlinkSquadVoice'){
+        if(!existing||existing.id!==action.linkId)fail('La liaison a changé. Réessaie depuis le vocal actuel.');
+        operation.voiceLinks=operation.voiceLinks.filter(link=>link.id!==existing.id);
+        break;
+      }
+      const target=action.targetSquadId;
+      if(target===q.id||!operation.squadIds.includes(target))fail('Choisis une autre escouade de la même opération.');
+      if(existing||operationVoiceLink(operation,target))fail('Une de ces escouades est déjà liée à un autre vocal.');
+      (operation.voiceLinks??=[]).push({id:uid(),squadIds:[q.id,target]});
+      break;
+    }
     case 'operationJoin':case 'operationLeave':case 'briefingJoin':case 'briefingLeave': {
       const o=s.operations.find(o=>o.id===action.operationId);if(!o)fail('Opération introuvable.');requireSquad();
       if(action.type.startsWith('briefing')?!canBrief(s,q):q.leaderId!==me)fail('Seul le chef, ou son adjoint pour le briefing, peut agir pour cette escouade.');
@@ -206,5 +245,6 @@ export function reduce(state, action) {
     case 'clean': { const p=s.players.find(p=>p.id===me); s.players=[p];s.squads=[];s.operations=[];s.demo=false;break; }
     default: fail('Action inconnue.');
   }
+  for(const operation of s.operations)pruneOperationVoiceLinks(operation);
   validateState(s); return s;
 }

@@ -1,5 +1,6 @@
 import {voiceChannels} from './routing.mjs';
-const base=c=>c.operationId?'brief-'+c.operationId:c.squadId?'squad-'+c.squadId:'lobby';
+import {linkedVoiceRoomBase} from '../src/model.mjs';
+const base=c=>c.operationId?'brief-'+c.operationId:c.voiceLinkId?linkedVoiceRoomBase(c.voiceLinkId):c.squadId?'squad-'+c.squadId:'lobby';
 // Adding an authorized guest keeps the destination connected. Revoke every
 // private room actually granted to that guest before allowing its reuse.
 export class VoiceVisits {
