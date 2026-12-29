@@ -3,7 +3,7 @@ import {isPlanningWeek} from '../src/planning-dates.mjs';
 
 const page=week=>`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Planning Tryhard · HEXAGONE</title><link rel="stylesheet" href="/bot/planning/page.css">
+<title>HEXAGONE • PLANNING</title><link rel="stylesheet" href="/bot/planning/page.css">
 <script src="/bot/planning/open.js" defer></script></head><body><main>
 <p>HEXAGONE</p><h1>Planning Tryhard</h1>
 <a id="open-app" href="hexagone://planning${week?'?week='+week:''}">Ouvrir dans HEXAGONE</a>

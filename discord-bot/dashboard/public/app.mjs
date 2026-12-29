@@ -5,13 +5,30 @@ const $=s=>document.querySelector(s),e=value=>String(value??'').replace(/[&<>"']
 const modules=[{id:'evening',title:'Escouades',icon:'squad',active:true,description:'Disponibilités, choix des joueurs et opération du soir.'},...moduleCards];
 const titles={overview:'Vue d’ensemble',modules:'Modules',evening:'Escouades',...Object.fromEntries(moduleCards.map(m=>[m.id,m.title])),settings:'Configuration',logs:'Journal d’administration'};
 let session=null,data=null,loginError='',loadError='',busy=false,search='',page='overview',polling=false;
+let loginProvider='',rememberDiscord=false;
+const discordErrors=new Map([
+ ['expired','La demande de connexion a expiré. Réessaie.'],
+ ['cancelled','La connexion Discord a été annulée.'],
+ ['unlinked','Ce compte Discord n’est pas lié à ton compte HEXAGONE. Lie-le dans l’application, puis réessaie.'],
+ ['forbidden','Le compte HEXAGONE lié doit être administrateur.'],
+ ['unavailable','La connexion Discord est momentanément indisponible. Réessaie.']
+]);
 function currentPage(){const id=location.hash.slice(1)||'overview';return Object.hasOwn(titles,id)?id:'overview';}
 function toast(message,error=false){const node=$('#toast');node.textContent=message;node.className='visible'+(error?' error':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.className='',3500);}
-async function request(route,body){const response=await fetch('api/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json','X-CSRF-Token':session?.csrf||''}:{})},body:body===undefined?undefined:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Le serveur ne répond pas.'),{status:response.status});return result;}
+async function request(route,body){const response=await fetch('api/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json','X-CSRF-Token':session?.csrf||''}:{})},body:body===undefined?undefined:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Le serveur ne répond pas.'),{status:response.status,provider:result.provider});return result;}
 const badge=(label,cls='')=>`<span class="badge ${cls}">${e(label)}</span>`;
 const button=(label,action,cls='secondary',extra='')=>`<button class="button ${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const routeLink=(id,label,icon='grid',extra='')=>`<a href="#${id}" class="nav-link ${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${ic(icon)}<span>${e(label)}</span>${extra}</a>`;
-function login(){return `<main class="login-page"><section class="login-story"><a class="brand" href="/" aria-label="Site HEXAGONE"><img src="assets/logo.png" alt="" width="48" height="48"><span>HEXAGONE<small>BOT DISCORD</small></span></a><div class="login-copy"><h1>Bot Discord HEXAGONE</h1></div><div class="login-bottom">HEXAGONE <span>Administration Discord</span></div></section><section class="login-access"><div class="login-form-wrap"><div class="login-lock">${ic('lock')}</div><h2>Connexion</h2><p class="muted">Compte administrateur HEXAGONE</p><form id="login-form"><label>Pseudo<input name="name" autocomplete="username" maxlength="32" required placeholder="Ton pseudo HEXAGONE" autofocus></label><label>Mot de passe<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ton mot de passe"></label><label class="remember-login"><input name="remember" type="checkbox"><span>Rester connecté pendant 30 jours</span></label><p class="form-error" role="alert">${e(loginError)}</p><button class="button primary login-submit" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}${ic('arrow')}</button></form></div><a class="back-site" href="/">Retour au site HEXAGONE ${ic('arrow')}</a></section></main>`;}
+function login(){
+ const error=`<p class="form-error" role="alert">${e(loginError)}</p>`;
+ let controls=error;
+ if(loginProvider==='discord'){
+  controls=`<div class="discord-login"><label class="remember-login"><input id="remember-discord" type="checkbox" ${rememberDiscord?'checked':''}><span>Rester connecté pendant 30 jours</span></label>${error}<a id="discord-sign-in" class="button primary login-submit" href="api/discord/start${rememberDiscord?'?remember=1':''}">Se connecter avec Discord ${ic('arrow')}</a></div>`;
+ }else if(loginProvider==='hexagone'){
+  controls=`<form id="login-form"><label>Pseudo<input name="name" autocomplete="username" maxlength="32" required placeholder="Ton pseudo HEXAGONE" autofocus></label><label>Mot de passe<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ton mot de passe"></label><label class="remember-login"><input name="remember" type="checkbox"><span>Rester connecté pendant 30 jours</span></label>${error}<button class="button primary login-submit" ${busy?'disabled':''}>${busy?'Connexion…':'Se connecter'}${ic('arrow')}</button></form>`;
+ }
+ return `<main class="login-page"><section class="login-story"><a class="brand" href="/" aria-label="Site HEXAGONE"><img src="assets/logo.png" alt="" width="48" height="48"><span>HEXAGONE<small>BOT DISCORD</small></span></a><div class="login-copy"><h1>Bot Discord HEXAGONE</h1></div><div class="login-bottom">HEXAGONE <span>Administration Discord</span></div></section><section class="login-access"><div class="login-form-wrap"><div class="login-lock">${ic('lock')}</div><h2>Connexion</h2><p class="muted">Compte administrateur HEXAGONE</p>${controls}</div><a class="back-site" href="/">Retour au site HEXAGONE ${ic('arrow')}</a></section></main>`;
+}
 const navigationGroups=[
  ['Soirées',['evening']],
  ['Communauté',['welcome','autoroles','messages']],
@@ -52,4 +69,24 @@ document.addEventListener('submit',async event=>{if(event.target.id==='login-for
 document.addEventListener('click',async event=>{const action=event.target.closest('[data-action]')?.dataset.action;if(action==='refresh'){await refresh();if(page==='evening'&&session)await refreshSquads();}if(action==='logout'){try{await request('logout',{});}catch(error){if(error.status!==401){toast(error.message,true);return;}}session=null;data=null;loginError='';render();}});
 document.addEventListener('input',event=>{if(event.target.id==='module-search'){search=event.target.value;patchHTML($('#module-links'),navModules());}});
 window.addEventListener('hashchange',()=>{page=currentPage();render();$('#content')?.scrollTo(0,0);});
-page=currentPage();render();request('session').then(value=>{session=value;render();return refresh();}).catch(error=>{if(error.status!==401)loginError=error.message;render();});setInterval(()=>{if(!document.hidden&&!busy)refresh();},20000);
+document.addEventListener('change',event=>{
+ if(event.target.id!=='remember-discord')return;
+ rememberDiscord=event.target.checked;
+ $('#discord-sign-in').href='api/discord/start'+(rememberDiscord?'?remember=1':'');
+});
+const loginUrl=new URL(location.href);
+if(loginUrl.searchParams.has('login')){
+ loginError=discordErrors.get(loginUrl.searchParams.get('login'))||'';
+ loginUrl.searchParams.delete('login');
+ history.replaceState(history.state,'',loginUrl);
+}
+page=currentPage();
+render();
+request('session').then(value=>{
+ loginProvider=value.provider;session=value;render();return refresh();
+}).catch(error=>{
+ loginProvider=error.provider||'';
+ if(error.status!==401)loginError=error.message;
+ render();
+});
+setInterval(()=>{if(!document.hidden&&!busy)refresh();},20000);
